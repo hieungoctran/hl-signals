@@ -5,7 +5,7 @@ import { HeroVisual, LiveBadge, LiveSignals } from "@/components/landing-live";
 
 const FAQ: [string, string][] = [
   ["Is this financial advice?",
-    "No. HL Signals shows what other traders are doing on Hyperliquid, nothing more. Top traders lose too, and following a crowd can go wrong. Size your own risk."],
+    "No. OtterSpeed shows what other traders are doing on Hyperliquid, nothing more. Top traders lose too, and following a crowd can go wrong. Size your own risk."],
   ["Where does the data come from?",
     "Straight from Hyperliquid's public API: the leaderboard, each wallet's open positions, and the live trade stream. Every position is on-chain and can be checked on the Hyperliquid explorer."],
   ["How are the top traders picked?",
@@ -15,7 +15,7 @@ const FAQ: [string, string][] = [
   ["Does it cover US stocks?",
     "Yes. Hyperliquid lists US stocks, indices and commodities as perps (NVDA, TSLA, AAPL, the S&P 500, gold and more). We follow top traders there too, plus wallets that specialise in stocks."],
   ["What does it cost?",
-    "Every new account gets 14 days free. After that, HL Signals will be a paid monthly plan — we'll tell you the price before you're charged."],
+    "Every new account gets 14 days free. After that, OtterSpeed will be a paid monthly plan — we'll tell you the price before you're charged."],
 ];
 
 export default function Landing() {
@@ -46,7 +46,7 @@ export default function Landing() {
               <span className="text-brand">See their moves first.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-              HL Signals follows Hyperliquid&apos;s most profitable wallets in real time and tells you, for every coin and
+              OtterSpeed follows Hyperliquid&apos;s most profitable wallets in real time and tells you, for every coin and
               US stock, which side they&apos;re on, how many agree, and where they got in.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -166,7 +166,7 @@ export default function Landing() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-muted">
           <Logo />
           <span>Data from the Hyperliquid public API. Not investment advice.</span>
-          <span>© {2026} HL Signals</span>
+          <span>© {2026} OtterSpeed</span>
         </div>
       </footer>
     </div>

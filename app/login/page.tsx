@@ -49,7 +49,7 @@ export default function LoginPage() {
           {mode === "signup" ? <SignupForm /> : <SigninForm onSignup={() => setMode("signup")} />}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span>© {2026} HL Signals. Information only — not financial advice.</span>
+          <span>© {2026} OtterSpeed. Information only — not financial advice.</span>
           <nav className="flex gap-4"><Link href="/#how" className="hover:text-fg">How it works</Link><Link href="/terms" className="hover:text-fg">Terms</Link><Link href="/terms#privacy" className="hover:text-fg">Privacy</Link></nav>
         </div>
       </div>
@@ -165,7 +165,7 @@ function SignupForm() {
           <span>
             I agree to the <Link href="/terms" target="_blank" className="font-semibold text-brand hover:underline">Terms of Service</Link> and{" "}
             <Link href="/terms#privacy" target="_blank" className="font-semibold text-brand hover:underline">Privacy Policy</Link>, and understand
-            HL Signals shows what other traders hold — it is not financial advice.
+            OtterSpeed shows what other traders hold — it is not financial advice.
           </span>
         </label>
         {errors.terms && <p className="mt-1 text-xs text-short">{errors.terms}</p>}
@@ -254,7 +254,7 @@ function PhonePanel() {
             return (
               <div key={c.coin} className="rounded-2xl bg-white/85 px-3 py-2.5 shadow-sm backdrop-blur">
                 <div className="flex items-center justify-between text-[10px] font-semibold tracking-wide text-muted">
-                  <span className="flex items-center gap-1.5"><CoinLogo coin={c.coin} size="xs" /> HL SIGNALS</span><span>now</span>
+                  <span className="flex items-center gap-1.5"><CoinLogo coin={c.coin} size="xs" /> OTTERSPEED</span><span>now</span>
                 </div>
                 <div className="mt-1 text-[13px] font-bold leading-snug text-fg">
                   {ticker(c.coin)}: top traders {long ? "long" : "short"} at {price(c.mark_px)}

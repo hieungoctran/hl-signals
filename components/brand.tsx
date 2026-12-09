@@ -1,16 +1,15 @@
 import Link from "next/link";
 
-/** Wordmark: a small rising-bars mark + "HL Signals". */
-export function Logo({ href = "/" }: { href?: string }) {
+/** Brand mark: the OtterSpeed otter + wordmark, coloured like the full logo (brown name, gold accent). */
+export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
+  const px = size === "lg" ? 48 : 36;
   return (
-    <Link href={href} className="flex items-center gap-2 font-bold tracking-tight text-[17px]">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-        <rect width="26" height="26" rx="8" fill="var(--ink)" />
-        <rect x="6" y="13" width="3" height="7" rx="1.5" fill="#fff" opacity="0.55" />
-        <rect x="11.5" y="9" width="3" height="11" rx="1.5" fill="#fff" opacity="0.8" />
-        <rect x="17" y="5" width="3" height="15" rx="1.5" fill="var(--brand)" />
-      </svg>
-      <span>HL<span className="text-brand">Signals</span></span>
+    <Link href={href} className="flex items-center gap-2" aria-label="OtterSpeed home">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static brand image */}
+      <img src="/brand/otter-icon.png" alt="" width={px} height={px} style={{ width: px, height: px }} className="-my-1" />
+      <span className={`font-extrabold tracking-tight text-[#4a2616] ${size === "lg" ? "text-2xl" : "text-[19px]"}`}>
+        Otter<span className="text-[#d89a0b]">Speed</span>
+      </span>
     </Link>
   );
 }

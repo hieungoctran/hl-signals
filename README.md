@@ -1,4 +1,4 @@
-# HL Signals — giai đoạn 1
+# OtterSpeed — giai đoạn 1
 
 Theo dõi vị thế của top trader Hyperliquid theo thời gian thực và tổng hợp long/short theo từng coin.
 
