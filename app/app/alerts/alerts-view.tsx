@@ -4,30 +4,12 @@ import { useLive, LiveDot } from "@/components/live";
 import { SidePill } from "@/components/signal-card";
 import { Notice, Panel, Td, Th } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
+import { SignalHistory } from "./history";
+import { group, minute, setting, sideOf } from "./shared";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
 import { ago, pct, price } from "@/lib/format";
 
-type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; closed: SetupRow[]; stats: SetupStats[] };
-
-/** The same trade is often found by several settings at once: show it once, with every setting that found it. */
-function group(rows: SetupRow[], key: (r: SetupRow) => string) {
-  const out = new Map<string, { row: SetupRow; settings: string[] }>();
-  for (const r of rows) {
-    const k = key(r);
-    const g = out.get(k);
-    if (g) g.settings.push(r.params_id);
-    else out.set(k, { row: r, settings: [r.params_id] });
-  }
-  return [...out.values()];
-}
-const minute = (t: number | null) => Math.floor((t ?? 0) / 60_000);
-const setting = (id: string) => id.replace(/^setup:/, "").replace(/:d[\d.]+/, "").replace(/:r(\d+)/, " · $1h");
-const sideOf = (r: SetupRow) => (r.side > 0 ? "long" : "short") as "long" | "short";
-const OUTCOME: Record<string, { label: string; cls: string }> = {
-  hit_target: { label: "Target hit", cls: "bg-long/10 text-long" },
-  hit_stop: { label: "Stopped out", cls: "bg-short/10 text-short" },
-  expired: { label: "Expired", cls: "bg-surface-2 text-muted" },
-};
+type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[] };
 
 export function AlertsView() {
   const { data, error, now } = useLive<Data>("/api/setups", 15_000);
@@ -36,7 +18,6 @@ export function AlertsView() {
 
   const open = group(data.open, (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`);
   const watching = group(data.watching, (r) => `${r.coin}|${r.side}`);
-  const closed = group(data.closed, (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`);
 
   return (
     <div className="space-y-8">
@@ -96,32 +77,7 @@ export function AlertsView() {
         )}
       </Panel>
 
-      {/* Closed */}
-      <Panel title={<>Closed <span className="font-normal text-muted">· {closed.length}</span></>}>
-        {closed.length === 0 ? <p className="px-5 py-4 text-sm text-muted">No closed trades yet.</p> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead><tr><Th left>Coin</Th><Th>Entry</Th><Th>Exit</Th><Th>Result</Th><Th>P/L</Th><Th>24h after entry</Th><Th>Closed</Th></tr></thead>
-              <tbody>
-                {closed.map(({ row: r }) => {
-                  const o = OUTCOME[r.outcome ?? ""] ?? { label: r.outcome ?? "—", cls: "bg-surface-2 text-muted" };
-                  return (
-                    <tr key={r.id} className="border-t border-line">
-                      <Td><span className="flex items-center gap-2"><CoinName coin={r.coin} /> <SidePill side={sideOf(r)} size="sm" /></span></Td>
-                      <Td>{price(r.entry)}</Td>
-                      <Td>{price(r.exit_px)}</Td>
-                      <Td><span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${o.cls}`}>{o.label}</span></Td>
-                      <Td><span className={(r.ret ?? 0) >= 0 ? "text-long" : "text-short"}>{pct(r.ret)}</span></Td>
-                      <Td>{pct(r.ret_24h)}</Td>
-                      <Td muted>{ago(r.closed_at, now)}</Td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+      <SignalHistory rows={data.history} now={now} />
 
       {/* Track record per setting */}
       <Panel title="Track record by setting">

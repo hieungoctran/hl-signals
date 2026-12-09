@@ -127,7 +127,6 @@ export function MarketOverview({ market }: { market: Market }) {
                   <Th>Long $</Th>
                   <Th>Short $</Th>
                   <Th left>Consensus</Th>
-                  <Th>Δ 1h</Th>
                   <Th>Avg lev</Th>
                 </tr>
               </thead>
@@ -135,7 +134,6 @@ export function MarketOverview({ market }: { market: Market }) {
                 {coins.map((c) => {
                   const n = c.long_count + c.short_count;
                   const chg = c.mark_px && c.prev_day_px ? c.mark_px / c.prev_day_px - 1 : null;
-                  const d1h = c.bias_1h === null ? null : c.bias - c.bias_1h;
                   return (
                     <tr key={c.coin} className="border-b border-line/70 last:border-0 hover:bg-surface-2/60">
                       <td className="px-3 py-2.5">
@@ -148,7 +146,6 @@ export function MarketOverview({ market }: { market: Market }) {
                       <Td>{usd(c.long_ntl)}</Td>
                       <Td>{usd(c.short_ntl)}</Td>
                       <td className="px-3 py-2.5"><BiasMeter bias={c.bias} traders={n} compact /></td>
-                      <Td muted={d1h === null}>{d1h === null ? "—" : `${d1h > 0 ? "+" : ""}${(d1h * 100).toFixed(0)}`}</Td>
                       <Td>{c.avg_lev ? `${c.avg_lev.toFixed(1)}x` : "—"}</Td>
                     </tr>
                   );
@@ -157,7 +154,7 @@ export function MarketOverview({ market }: { market: Market }) {
             </table>
           </div>
           <p className="border-t border-line px-5 py-3 text-xs text-muted">
-            Consensus weighs each trader by their performance score: −100 = all short, +100 = all long. Δ 1h is how much it moved in the last hour.
+            Consensus weighs each trader by their performance score: −100 = all short, +100 = all long.
           </p>
         </Panel>
 

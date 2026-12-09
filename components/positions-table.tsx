@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoinName } from "@/components/coin";
 import type { PositionRow } from "@/lib/queries";
+import { TraderLink } from "./trader-link";
 import { ago, pct, price, signedUsd, traderName, usd } from "@/lib/format";
 import { Side } from "./bias";
 import { Td, Th } from "./ui";
@@ -37,9 +38,9 @@ export function PositionsTable({ rows, by, now }: { rows: PositionRow[]; by: "tr
             <tr key={`${p.address}-${p.coin}`} className="border-b border-line/60 hover:bg-surface-2">
               <td className="px-3 py-2 whitespace-nowrap">
                 {by === "trader" ? (
-                  <Link href={`/app/trader/${p.address}`} className="hover:underline">
+                  <TraderLink address={p.address} className="hover:underline">
                     <TraderTag rank={p.rank} source={p.source} />{traderName(p)}
-                  </Link>
+                  </TraderLink>
                 ) : (
                   <Link href={`/app/coin/${encodeURIComponent(p.coin)}`} className="font-semibold hover:underline"><CoinName coin={p.coin} size="sm" /></Link>
                 )}

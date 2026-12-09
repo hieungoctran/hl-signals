@@ -7,11 +7,11 @@ const LINKS = [
   { href: "/app/signals", label: "Signals", match: (p: string) => p.startsWith("/app/signals") },
   { href: "/app", label: "Crypto", match: (p: string) => p === "/app" || (p.startsWith("/app/coin/") && !p.includes("xyz")) },
   { href: "/app/stocks", label: "US Stocks", match: (p: string) => p.startsWith("/app/stocks") || p.includes("xyz") },
-  { href: "/app/traders", label: "Top traders", match: (p: string) => p.startsWith("/app/trader") },
 ];
 
 /** Pill-style section switcher for the app header. */
 const ADMIN_LINKS = [
+  { href: "/app/traders", label: "Top traders", match: (p: string) => p.startsWith("/app/trader") },
   { href: "/app/alerts", label: "Alerts", match: (p: string) => p.startsWith("/app/alerts") },
 ];
 
