@@ -1,5 +1,28 @@
 import Link from "next/link";
 
+export const TELEGRAM_URL = "https://t.me/HIEUTN97";
+
+/** "Contact me" link to the founder's Telegram. */
+export function TelegramContact({ compact = false }: { compact?: boolean }) {
+  return (
+    <a
+      href={TELEGRAM_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`inline-flex items-center gap-2 rounded-full font-semibold text-ink transition hover:text-[#229ED9] ${
+        compact ? "" : "border border-line bg-white px-3.5 py-1.5 hover:border-[#229ED9]"
+      }`}
+      aria-label="Contact me on Telegram (@HIEUTN97)"
+    >
+      <svg viewBox="0 0 24 24" width={compact ? 16 : 18} height={compact ? 16 : 18} aria-hidden="true">
+        <circle cx="12" cy="12" r="12" fill="#229ED9" />
+        <path fill="#fff" d="M5.4 11.8 16.9 7.3c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.4c-.2.2-.3.3-.6.3l.2-2.9 5.3-4.8c.2-.2 0-.3-.3-.1l-6.6 4.1-2.8-.9c-.6-.2-.6-.6.1-.9Z" />
+      </svg>
+      <span>Contact me <span className="font-normal text-muted">@HIEUTN97</span></span>
+    </a>
+  );
+}
+
 /** Brand mark: the OtterSpeed otter + wordmark, brown "Otter", brand-green "Speed". */
 export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" | "lg" }) {
   const px = size === "lg" ? 48 : 36;

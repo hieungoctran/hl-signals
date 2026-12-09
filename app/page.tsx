@@ -1,6 +1,6 @@
 import { AppLink, LandingAccount } from "@/components/account";
 import { Suspense } from "react";
-import { Logo } from "@/components/brand";
+import { Logo, TelegramContact } from "@/components/brand";
 import { HeroVisual, LiveBadge, LiveSignals } from "@/components/landing-live";
 
 const FAQ: [string, string][] = [
@@ -166,6 +166,7 @@ export default function Landing() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-8 text-sm text-muted">
           <Logo />
           <span>Data from the Hyperliquid public API. Not investment advice.</span>
+          <TelegramContact />
           <span>© {2026} OtterSpeed</span>
         </div>
       </footer>
