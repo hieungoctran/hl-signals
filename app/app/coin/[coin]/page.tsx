@@ -68,10 +68,7 @@ export default function CoinPage() {
         <SplitBar long={longs.length} short={shorts.length} />
       </section>
 
-      <section className="card">
-        <h2 className="border-b border-line px-5 py-3.5 text-sm font-semibold">Weighted consensus, last 24h</h2>
-        <div className="p-3"><BiasChart history={data.history} /></div>
-      </section>
+      <section className="card"><BiasChart history={data.history} /></section>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="card overflow-hidden">
