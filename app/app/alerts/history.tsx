@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { CoinName } from "@/components/coin";
 import { SidePill } from "@/components/signal-card";
 import { Panel, Pills, Stat, Td, Th } from "@/components/ui";
@@ -92,7 +93,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
                   <tr key={r.id} className="border-t border-line align-top">
                     <Td><span className="whitespace-nowrap text-muted">{fmtTime(r.entry_at)}</span></Td>
                     <Td>
-                      <span className="flex items-center gap-2 whitespace-nowrap"><CoinName coin={r.coin} /> <SidePill side={sideOf(r)} size="sm" /></span>
+                      <span className="flex items-center gap-2 whitespace-nowrap"><Link href={`/app/coin/${encodeURIComponent(r.coin)}`} className="hover:underline"><CoinName coin={r.coin} /></Link> <SidePill side={sideOf(r)} size="sm" /></span>
                       <span className="mt-0.5 block whitespace-nowrap text-[11px] text-muted"
                         title={settings.map(setting).join("\n")}>
                         {r.crowd} traders · {pct(r.underwater, 0, false)} losing · +{r.adders}/−{r.cutters}

@@ -1,13 +1,12 @@
 "use client";
-import { CoinName } from "@/components/coin";
 import { useLive } from "@/components/live";
 import { Notice, Td, Th } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
 import { ago, pct, price } from "@/lib/format";
-import { isStock } from "@/lib/markets";
 import { SignalHistory } from "./history";
 import { group, minute, setting } from "./shared";
+import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[] };
 
@@ -21,6 +20,8 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
 /** One table, one row per symbol, grouped like a signal board: entries, then watching, then recently closed. */
 export function AlertsView() {
   const { data, error, now } = useLive<Data>("/api/setups", 15_000);
+  const coins = useAllCoins();
+  const watch = useWatchlist();
   if (error && !data) return <Notice>Can&apos;t load alerts: {error}</Notice>;
   if (!data) return <Notice>Loading…</Notice>;
 
@@ -30,6 +31,12 @@ export function AlertsView() {
   const closed = group(data.history.filter((r) => r.state === "closed" && (r.closed_at ?? 0) > now - DAY),
     (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
   const longs = open.filter((r) => r.side > 0).length;
+  const setupOf = (coin: string) => {
+    const o = open.find((r) => r.coin === coin);
+    if (o) return { kind: "open" as const, r: o };
+    const w = data.watching.find((r) => r.coin === coin);
+    return w ? { kind: "watch" as const, r: w } : undefined;
+  };
 
   return (
     <div className="space-y-6">
@@ -59,6 +66,7 @@ export function AlertsView() {
           </span>
           <NotifyButton />
         </div>
+        <AddTicker coins={coins} onAdd={watch.add} />
       </div>
 
       {/* The board */}
@@ -72,6 +80,12 @@ export function AlertsView() {
               </tr>
             </thead>
             <tbody>
+              {watch.list.length > 0 && <>
+                <GroupHead label="Your watchlist" n={watch.list.length} />
+                {watch.list.map((coin) => (
+                  <WatchRow key={coin} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
+                ))}
+              </>}
               <GroupHead label="Entry signals" n={open.length} />
               {open.length === 0 && <EmptyRow text="No entry right now — you'll get a notification when one triggers." />}
               {open.map((r) => <BoardRow key={r.id} r={r} now={now} kind="open" />)}
@@ -141,10 +155,7 @@ function BoardRow({ r, now, kind }: { r: SetupRow; now: number; kind: "open" | "
   return (
     <tr className="border-t border-line hover:bg-surface-2/60">
       <Td>
-        <span className="flex items-center gap-2 whitespace-nowrap font-bold">
-          <CoinName coin={r.coin} />
-          <span className="rounded bg-surface-2 px-1 text-[9px] font-semibold uppercase text-muted">{isStock(r.coin) ? "stock" : "crypto"}</span>
-        </span>
+        <TickerLink coin={r.coin} />
       </Td>
       <Td>{price(px)}</Td>
       <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
