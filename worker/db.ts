@@ -142,6 +142,51 @@ export function openDb(): DatabaseSync {
       n_24h INTEGER,
       base_up_24h REAL                  -- share of coin-hours where price rose over 24h (market drift)
     );
+
+    -- "Defended dip" setups scored live in the background (not shown to users yet).
+    CREATE TABLE IF NOT EXISTS setups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      params_id TEXT NOT NULL,          -- setupId(): which rule settings produced it
+      coin TEXT NOT NULL, side INTEGER NOT NULL,
+      state TEXT NOT NULL,              -- watching | entry | closed
+      watch_at INTEGER NOT NULL, entry_at INTEGER,
+      entry REAL, entry_lo REAL, entry_hi REAL, stop REAL, target REAL, rr REAL,
+      crowd_entry REAL, crowd INTEGER, underwater REAL, adders INTEGER, cutters INTEGER,
+      hi REAL, lo REAL,                 -- price range seen since entry
+      closed_at INTEGER, exit_px REAL,
+      outcome TEXT,                     -- hit_target | hit_stop | expired | dropped: <reason>
+      ret REAL, ret_1h REAL, ret_4h REAL, ret_24h REAL
+    );
+    CREATE INDEX IF NOT EXISTS idx_setups_open ON setups(state, params_id, coin);
+
+    -- Raw fills of followed traders (backtest), so rules can be replayed without re-downloading.
+    CREATE TABLE IF NOT EXISTS bt_fills (
+      address TEXT NOT NULL, tid INTEGER NOT NULL,
+      coin TEXT NOT NULL, time INTEGER NOT NULL,
+      px REAL NOT NULL, sz REAL NOT NULL,
+      side INTEGER NOT NULL,            -- +1 buy, -1 sell
+      start REAL NOT NULL,              -- position before this fill
+      PRIMARY KEY (address, tid)
+    );
+    CREATE INDEX IF NOT EXISTS idx_bt_fills_coin ON bt_fills(coin, time);
+
+    -- "Defended dip" setup backtests: one row per setting, one row per simulated trade.
+    CREATE TABLE IF NOT EXISTS bt_setup_runs (
+      id TEXT PRIMARY KEY, batch INTEGER NOT NULL, market TEXT NOT NULL, params TEXT NOT NULL,
+      window_start INTEGER NOT NULL, window_end INTEGER NOT NULL,
+      n INTEGER NOT NULL, n_closed INTEGER NOT NULL,
+      target_rate REAL, stop_rate REAL, win_rate REAL, avg_ret REAL, avg_rr REAL,
+      win_24h REAL, avg_24h REAL, n_24h INTEGER,
+      crowd_win_24h REAL, crowd_avg_24h REAL, crowd_n INTEGER,   -- baseline: follow the crowd at any hour
+      base_up_24h REAL
+    );
+    CREATE TABLE IF NOT EXISTS bt_setup_trades (
+      run_id TEXT NOT NULL, coin TEXT NOT NULL, side INTEGER NOT NULL,
+      watch_at INTEGER NOT NULL, entry_at INTEGER NOT NULL,
+      entry REAL NOT NULL, stop REAL NOT NULL, target REAL NOT NULL, rr REAL NOT NULL,
+      crowd INTEGER, underwater REAL, adders INTEGER, cutters INTEGER,
+      exit_at INTEGER, exit_px REAL, outcome TEXT, ret REAL, ret_24h REAL
+    );
   `);
 
   // Columns added after the first release.
@@ -150,6 +195,8 @@ export function openDb(): DatabaseSync {
   addColumn(db, "traders", "stock_account_value", "REAL");
   addColumn(db, "traders", "last_polled_xyz", "INTEGER");
   addColumn(db, "bt_runs", "mode", "TEXT DEFAULT 'absolute'");
+  addColumn(db, "bt_candles", "high", "REAL");
+  addColumn(db, "bt_candles", "low", "REAL");
   return db;
 }
 

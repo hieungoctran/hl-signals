@@ -9,7 +9,9 @@
 //
 // Run: node worker/backtest.ts            (fetch new data, then replay)
 //      node worker/backtest.ts --no-fetch (replay only)
+//      node worker/backtest.ts --no-fetch --setups-only  ("defended dip" setups only)
 import { openDb } from "./db.ts";
+import { replaySetups } from "./backtest-setups.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, runId, signedReturn, step, type Market, type Open, type Params } from "./signals.ts";
 
 const INFO_URL = "https://api.hyperliquid.xyz/info";
@@ -108,11 +110,13 @@ async function fillsBackward(user: string): Promise<{ fills: Fill[]; coverageSta
 /** Turn fills into "position at end of hour" rows; also seeds the position held before the first fill. */
 function writePositions(address: string, fills: Fill[], seedHour: number | null) {
   const upsert = db.prepare("INSERT OR REPLACE INTO bt_pos(address, coin, hour, szi) VALUES(?,?,?,?)");
+  const keep = db.prepare("INSERT OR IGNORE INTO bt_fills(address, tid, coin, time, px, sz, side, start) VALUES(?,?,?,?,?,?,?,?)");
   const seeded = new Set<string>();
   const seen = new Set<number>();
   for (const f of fills) {
     if (seen.has(f.tid) || !marketOf(f.coin)) continue;
     seen.add(f.tid);
+    keep.run(address, f.tid, f.coin, f.time, Number(f.px), Number(f.sz), f.side === "B" ? 1 : -1, Number(f.startPosition));
     if (seedHour !== null && !seeded.has(f.coin)) {
       // INSERT OR IGNORE: an earlier fill in the seed hour wins over this seed.
       db.prepare("INSERT OR IGNORE INTO bt_pos(address, coin, hour, szi) VALUES(?,?,?,?)")
@@ -125,6 +129,9 @@ function writePositions(address: string, fills: Fill[], seedHour: number | null)
 }
 
 async function backfillTraders() {
+  // Fills weren't kept before: download everyone again once so setups can be replayed from them.
+  const kept = (db.prepare("SELECT COUNT(*) n FROM bt_fills").get() as { n: number }).n;
+  if (!kept) db.exec("DELETE FROM bt_traders; DELETE FROM bt_pos;");
   const traders = db.prepare("SELECT address FROM traders WHERE active=1 ORDER BY rank IS NULL, rank").all() as { address: string }[];
   const known = new Map((db.prepare("SELECT * FROM bt_traders").all() as {
     address: string; coverage_start: number; fills_through: number; n_fills: number;
@@ -145,6 +152,7 @@ async function backfillTraders() {
         const { fills, coverageStart } = await fillsBackward(address);
         db.exec("BEGIN");
         db.prepare("DELETE FROM bt_pos WHERE address=?").run(address);
+        db.prepare("DELETE FROM bt_fills WHERE address=?").run(address);
         writePositions(address, fills, hourOf(coverageStart) - HOUR);
         db.prepare("INSERT OR REPLACE INTO bt_traders(address, coverage_start, fills_through, n_fills) VALUES(?,?,?,?)")
           .run(address, coverageStart, now, fills.length);
@@ -159,8 +167,9 @@ async function backfillTraders() {
   }
 }
 
-type Candle = { t: number; c: string };
+type Candle = { t: number; c: string; h: string; l: string };
 async function backfillCandles(coins: string[]) {
+  db.exec("DELETE FROM bt_candles WHERE high IS NULL"); // older rows had closes only
   let i = 0;
   for (const coin of coins) {
     i++;
@@ -170,10 +179,10 @@ async function backfillCandles(coins: string[]) {
     try {
       const cs = await info<Candle[]>({ type: "candleSnapshot", req: { coin, interval: "1h", startTime: from, endTime: now } },
         (r) => 20 + Math.floor((Array.isArray(r) ? r.length : 0) / 60));
-      const ins = db.prepare("INSERT OR REPLACE INTO bt_candles(coin, hour, close) VALUES(?,?,?)");
+      const ins = db.prepare("INSERT OR REPLACE INTO bt_candles(coin, hour, close, high, low) VALUES(?,?,?,?,?)");
       db.exec("BEGIN");
       // Only completed hours: the current one is still moving.
-      for (const c of cs) if (c.t + HOUR <= now) ins.run(coin, c.t, Number(c.c));
+      for (const c of cs) if (c.t + HOUR <= now) ins.run(coin, c.t, Number(c.c), Number(c.h), Number(c.l));
       db.exec("COMMIT");
     } catch (e) {
       log(`candles ${coin} failed: ${(e as Error).message}`);
@@ -381,9 +390,11 @@ async function main() {
     if (!grid.some((g) => runId(g.market, g.params) === runId(market, p))) grid.push({ market, params: p });
   }
 
+  if (process.argv.includes("--setups-only")) { replaySetups(db, hours, now, log); return; }
   log(`replaying ${hours.length} hours × ${grid.length} settings`);
   const results = replay(hours, grid);
   saveResults(results, hours);
+  replaySetups(db, hours, now, log);
   for (const r of results) {
     const pct = (x: number | null) => (x === null ? "  —  " : `${(x * 100).toFixed(1)}%`);
     const k = 2;

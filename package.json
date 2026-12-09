@@ -10,7 +10,8 @@
     "worker": "node worker/index.ts",
     "backtest": "node worker/backtest.ts",
     "logos": "node scripts/fetch-logos.mjs",
-    "start:web": "next start"
+    "start:web": "next start",
+    "setups:report": "node worker/setups-report.ts"
   },
   "dependencies": {
     "next": "16.5.1",

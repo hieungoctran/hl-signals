@@ -3,6 +3,7 @@
 // records changes as events and writes per-coin consensus snapshots.
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
+import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
 const INFO_URL = "https://api.hyperliquid.xyz/info";
@@ -655,6 +656,10 @@ async function main() {
       updateLiveSignals();
       scoreLiveSignals();
     } catch (e) { log("signals failed:", (e as Error).message); }
+    try {
+      updateSetups(db, tx, log); // background only: not shown to users yet
+      scoreSetups(db);
+    } catch (e) { log("setups failed:", (e as Error).message); }
     if (++cycle % 100 === 0) prune();
     const ms = Date.now() - started;
     const tracked = (db.prepare("SELECT COUNT(*) n FROM traders WHERE active=1").get() as { n: number }).n;
