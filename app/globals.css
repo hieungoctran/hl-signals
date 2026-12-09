@@ -93,3 +93,20 @@ details[open] .faq-icon { transform: rotate(45deg); }
   .marquee { overflow-x: auto; }
   .marquee-track { animation: none; }
 }
+
+/* Form inputs (login / signup) */
+.input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 11px 14px;
+  font-size: 15px;
+  color: var(--text);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.input::placeholder { color: #a3ada8; }
+.input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+.input[aria-invalid="true"] { border-color: var(--short); }

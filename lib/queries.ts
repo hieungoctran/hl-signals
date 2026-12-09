@@ -51,6 +51,7 @@ export type PositionRow = {
   lev_type: string;
   liq_px: number | null;
   opened_at: number | null;
+  opened_before: number | null;
   rank: number | null;
   display_name: string | null;
   source: string | null;

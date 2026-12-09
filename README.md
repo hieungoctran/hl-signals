@@ -53,3 +53,7 @@ Nhãn: |x| ≥ 60 "Strong", ≥ 30 "Leaning", còn lại "Mixed"; dưới 3 trad
 ## Logo và màu mã
 
 `npm run logos` tải logo SVG của từng coin/cổ phiếu từ Hyperliquid vào `public/coins/` và tính màu chữ theo màu chính của logo (làm tối lại nếu cần để đọc rõ trên nền trắng) vào `lib/coin-colors.json`. Chạy lại khi có mã mới; file đã có sẽ được bỏ qua.
+
+## Tài khoản
+
+Trang `/login` (đăng nhập) và `/login#signup` (tạo tài khoản). Tài khoản lưu ở `data/users.db` (tách khỏi dữ liệu thị trường); mật khẩu băm bằng scrypt, đăng nhập giữ bằng cookie httpOnly 30 ngày. Mỗi tài khoản mới có 14 ngày dùng thử (chưa khoá tính năng). Trang `/terms` hiện là **bản nháp** — cần thay bằng văn bản pháp lý thật trước khi ra mắt.

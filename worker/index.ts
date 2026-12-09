@@ -211,7 +211,42 @@ function selectTraders(): number {
  * Listens to live trades on every stock-dex coin and remembers which wallets trade there,
  * so selectTraders() can add the good ones. Reconnects on its own.
  */
-function watchStockTrades(coins: () => string[]) {
+// ---------------------------------------------------------------- live trade stream
+
+/** Active traders, refreshed every cycle; the trade stream only reacts to these. */
+let tracked = new Map<string, string>(); // address -> source
+const refreshTracked = () => {
+  tracked = new Map((db.prepare("SELECT address, source FROM traders WHERE active=1").all() as { address: string; source: string }[])
+    .map((r) => [r.address, r.source]));
+};
+
+// A followed trader just traded: their book is re-read as soon as the fills settle.
+const HOT_SETTLE_MS = 2_000;      // wait for the rest of a multi-fill order
+const hot = new Map<string, number>(); // "address|dex" -> due time
+const recentlyPolled = new Map<string, number>(); // "address|dex" -> last poll
+
+const ROUND_MS = 60_000;          // snapshots + signals refresh at least this often
+const HOT_COOLDOWN_MS = 15_000;   // busy traders: at most one extra read per 15s
+
+function takeHot(): Job | null {
+  const now = Date.now();
+  for (const [key, due] of hot) {
+    if (due > now) continue;
+    const last = recentlyPolled.get(key) ?? 0;
+    if (now - last < HOT_COOLDOWN_MS) { hot.set(key, last + HOT_COOLDOWN_MS); continue; }
+    hot.delete(key);
+    const [address, dex] = key.split("|") as [string, Dex];
+    return { address, dex, firstTime: false };
+  }
+  return null;
+}
+
+/**
+ * One stream of every trade on every coin (crypto and xyz stocks). Each trade names both sides, so
+ * a followed trader's order shows up here within a second; we then re-read just that trader.
+ * Also records who is active in stocks, for picking stock traders.
+ */
+function watchTrades(coins: () => string[]) {
   const pending = new Map<string, { ntl: number; trades: number }>();
   const flush = () => {
     if (!pending.size) return;
@@ -230,26 +265,34 @@ function watchStockTrades(coins: () => string[]) {
       const list = coins();
       for (const coin of list) ws.send(JSON.stringify({ method: "subscribe", subscription: { type: "trades", coin } }));
       ping = setInterval(() => ws.send(JSON.stringify({ method: "ping" })), 50_000);
-      log(`stock trade stream: subscribed to ${list.length} coins`);
+      log(`trade stream: subscribed to ${list.length} coins`);
     };
     ws.onmessage = (ev) => {
-      const msg = JSON.parse(String(ev.data)) as { channel: string; data: { px: string; sz: string; users: string[] }[] };
+      const msg = JSON.parse(String(ev.data)) as { channel: string; data: { coin: string; px: string; sz: string; users: string[] }[] };
       if (msg.channel !== "trades") return;
       for (const t of msg.data) {
         const ntl = Number(t.px) * Number(t.sz);
-        if (ntl < MIN_SEEN_TRADE_NTL) continue;
+        const stock = t.coin.startsWith(`${STOCK_DEX}:`);
         for (const u of t.users) {
           const a = u.toLowerCase();
-          const v = pending.get(a) ?? { ntl: 0, trades: 0 };
-          v.ntl += ntl;
-          v.trades++;
-          pending.set(a, v);
+          // Stock-picked traders are only followed on the stock dex.
+          const source = tracked.get(a);
+          if (source && (stock || source !== "stocks") && ntl >= MIN_EVENT_NTL / 5) {
+            const key = `${a}|${stock ? STOCK_DEX : ""}`;
+            hot.set(key, Date.now() + HOT_SETTLE_MS);
+          }
+          if (stock && ntl >= MIN_SEEN_TRADE_NTL) {
+            const v = pending.get(a) ?? { ntl: 0, trades: 0 };
+            v.ntl += ntl;
+            v.trades++;
+            pending.set(a, v);
+          }
         }
       }
     };
     ws.onclose = () => {
       clearInterval(ping);
-      log("stock trade stream closed, reconnecting in 10s");
+      log("trade stream closed, reconnecting in 10s");
       setTimeout(connect, 10_000);
     };
     ws.onerror = () => ws.close();
@@ -261,6 +304,7 @@ function watchStockTrades(coins: () => string[]) {
 
 type AssetCtx = { markPx: string; prevDayPx: string; funding: string; openInterest: string; dayNtlVlm: string };
 let stockCoins: string[] = [];
+let cryptoCoins: string[] = [];
 
 async function refreshPrices() {
   const now = Date.now();
@@ -271,7 +315,9 @@ async function refreshPrices() {
   for (const dex of DEXES) {
     const [meta, ctxs] = await info<[{ universe: { name: string; isDelisted?: boolean }[] }, AssetCtx[]]>(
       { type: "metaAndAssetCtxs", dex });
-    if (dex === STOCK_DEX) stockCoins = meta.universe.filter((u) => !u.isDelisted).map((u) => u.name);
+    const listed = meta.universe.filter((u) => !u.isDelisted).map((u) => u.name);
+    if (dex === STOCK_DEX) stockCoins = listed;
+    else cryptoCoins = listed;
     tx(() => {
       meta.universe.forEach((u, i) => {
         const c = ctxs[i];
@@ -355,6 +401,41 @@ async function pollTrader(address: string, dex: Dex, firstTime: boolean) {
     if (dex === "") db.prepare("UPDATE traders SET account_value=?, last_polled=? WHERE address=?").run(av, now, address);
     else db.prepare("UPDATE traders SET stock_account_value=?, last_polled_xyz=? WHERE address=?").run(av, now, address);
   });
+}
+
+// ---------------------------------------------------------------- when were positions opened?
+
+type Fill = { coin: string; time: number; startPosition: string };
+
+/**
+ * Positions found already open when we started following a trader have no open time. Read the
+ * trader's latest fills: the newest fill that started from flat (or from the other side) opened it.
+ * If the fills don't reach back that far, we only know it was opened before the oldest one.
+ */
+async function resolveOpenTimes(maxTraders: number) {
+  const todo = db.prepare(`SELECT DISTINCT address FROM positions
+    WHERE opened_at IS NULL AND opened_before IS NULL LIMIT ?`).all(maxTraders) as { address: string }[];
+  for (const { address } of todo) {
+    try {
+      const fills = await info<Fill[]>({ type: "userFills", user: address }); // newest first, up to 2000
+      const oldest = fills.length ? Math.min(...fills.map((f) => f.time)) : Date.now();
+      const open = db.prepare("SELECT coin, szi FROM positions WHERE address=? AND opened_at IS NULL AND opened_before IS NULL")
+        .all(address) as { coin: string; szi: number }[];
+      const set = db.prepare("UPDATE positions SET opened_at=?, opened_before=? WHERE address=? AND coin=?");
+      tx(() => {
+        for (const p of open) {
+          const opener = fills
+            .filter((f) => f.coin === p.coin)
+            .sort((x, y) => y.time - x.time)
+            .find((f) => { const s0 = Number(f.startPosition); return s0 === 0 || Math.sign(s0) !== Math.sign(p.szi); });
+          if (opener) set.run(opener.time, null, address, p.coin);
+          else set.run(null, oldest, address, p.coin);
+        }
+      });
+    } catch (e) {
+      log(`open times ${address.slice(0, 10)} failed:`, (e as Error).message);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- snapshots
@@ -508,6 +589,9 @@ async function main() {
   let lastPick = 0;
   let cycle = 0;
   let streamStarted = false;
+  let jobs: Job[] = [];
+  let next = 0;
+  let sweeps = 0;
 
   for (;;) {
     if (Date.now() - lastLb > LEADERBOARD_REFRESH_MS) {
@@ -528,18 +612,32 @@ async function main() {
 
     const started = Date.now();
     try { await refreshPrices(); } catch (e) { log("prices failed:", (e as Error).message); }
-    if (!streamStarted && stockCoins.length) {
-      watchStockTrades(() => stockCoins);
+    refreshTracked();
+    if (!streamStarted && stockCoins.length && cryptoCoins.length) {
+      watchTrades(() => [...cryptoCoins, ...stockCoins]);
       streamStarted = true;
     }
 
     // Requests start on a fixed cadence (not one after another) so network latency
     // doesn't stretch the cycle; the cadence alone keeps us under the rate limit.
-    const jobs = planCycle();
+    // The sweep is now a safety net (trades trigger reads directly), so it is spread over several
+    // short rounds; snapshots and signals still refresh every round.
+    if (next >= jobs.length) { jobs = planCycle(); next = 0; sweeps++; }
+    const roundEnds = Date.now() + ROUND_MS;
     limitedThisCycle = false;
-    let ok = 0;
+    let ok = 0, hotPolled = 0, skipped = 0;
     const inflight: Promise<void>[] = [];
-    for (const j of jobs) {
+    let hotTurn = false;
+    while (Date.now() < roundEnds) {
+      // Every other request goes to a trader who just traded, so the sweep keeps moving.
+      hotTurn = !hotTurn;
+      const h = hotTurn || next >= jobs.length ? takeHot() : null;
+      if (!h && next >= jobs.length) { await sleep(250); continue; } // sweep done: just wait for trades
+      const j = h ?? jobs[next++];
+      const key = `${j.address}|${j.dex}`;
+      if (!h && Date.now() - (recentlyPolled.get(key) ?? 0) < 60_000) { skipped++; continue; }
+      recentlyPolled.set(key, Date.now());
+      if (h) hotPolled++;
       inflight.push(
         pollTrader(j.address, j.dex, j.firstTime)
           .then(() => { ok++; })
@@ -552,6 +650,7 @@ async function main() {
 
     writeSnapshots();
     recordPrices();
+    await resolveOpenTimes(3);
     try {
       updateLiveSignals();
       scoreLiveSignals();
@@ -563,7 +662,7 @@ async function main() {
     setMeta("last_cycle_ms", ms);
     setMeta("tracked", tracked);
     setMeta("request_gap_ms", requestGap);
-    log(`cycle ${cycle}: ${ok}/${jobs.length} books polled in ${(ms / 1000).toFixed(1)}s (gap ${requestGap}ms)`);
+    log(`round ${cycle}: ${ok} books read (${hotPolled} right after a trade, ${skipped} skipped as fresh) in ${(ms / 1000).toFixed(1)}s; sweep ${sweeps} at ${next}/${jobs.length} (gap ${requestGap}ms)`);
   }
 }
 

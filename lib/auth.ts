@@ -1,0 +1,163 @@
+// Accounts: users and login sessions in their own SQLite file (data/users.db), kept apart from the
+// market data the worker writes. Passwords are hashed with scrypt; the browser only ever holds a
+// random session token in an httpOnly cookie, and the server stores just its SHA-256.
+import { DatabaseSync } from "node:sqlite";
+import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { promisify } from "node:util";
+import { cookies } from "next/headers";
+
+const DB_PATH = resolve(process.env.HL_USERS_DB_PATH ?? "data/users.db");
+export const SESSION_COOKIE = "hl_session";
+const SESSION_DAYS = 30;
+export const TRIAL_DAYS = 14;
+const DAY = 86_400_000;
+
+const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+
+let db: DatabaseSync | null = null;
+function usersDb(): DatabaseSync {
+  if (db) return db;
+  mkdirSync(dirname(DB_PATH), { recursive: true });
+  db = new DatabaseSync(DB_PATH);
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS users (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      username   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      email      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      pass_hash  TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      trial_ends_at INTEGER NOT NULL,
+      terms_accepted_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+  `);
+  return db;
+}
+
+export type User = { id: number; username: string; email: string; created_at: number; trial_ends_at: number };
+
+// ---------------------------------------------------------------- passwords
+
+export async function hashPassword(pw: string): Promise<string> {
+  const salt = randomBytes(16);
+  const key = await scryptAsync(pw, salt, 64);
+  return `scrypt$${salt.toString("base64")}$${key.toString("base64")}`;
+}
+
+async function checkPassword(pw: string, stored: string): Promise<boolean> {
+  const [, salt, key] = stored.split("$");
+  const expected = Buffer.from(key, "base64");
+  const actual = await scryptAsync(pw, Buffer.from(salt, "base64"), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+// A fixed hash to compare against when the account doesn't exist, so timing doesn't reveal that.
+const DUMMY = hashPassword("not-a-real-password");
+
+// ---------------------------------------------------------------- validation
+
+export const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export type SignupInput = { username: string; email: string; password: string; confirm: string; terms: boolean };
+
+export function validateSignup(i: SignupInput): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!USERNAME_RE.test(i.username)) e.username = "3–20 characters: letters, numbers or _";
+  if (!EMAIL_RE.test(i.email) || i.email.length > 254) e.email = "Enter a valid email";
+  if (i.password.length < 8) e.password = "At least 8 characters";
+  else if (i.password.length > 200) e.password = "That's too long";
+  if (i.confirm !== i.password) e.confirm = "Passwords don't match";
+  if (!i.terms) e.terms = "Please accept the Terms and Privacy Policy";
+  return e;
+}
+
+// ---------------------------------------------------------------- accounts + sessions
+
+export async function createUser(i: SignupInput): Promise<{ user?: User; errors?: Record<string, string> }> {
+  const d = usersDb();
+  const taken = d.prepare("SELECT username = ? COLLATE NOCASE u, email = ? COLLATE NOCASE e FROM users WHERE username = ? OR email = ?")
+    .all(i.username, i.email, i.username, i.email) as { u: number; e: number }[];
+  const errors: Record<string, string> = {};
+  if (taken.some((t) => t.u)) errors.username = "That username is taken";
+  if (taken.some((t) => t.e)) errors.email = "An account with this email already exists — sign in instead";
+  if (Object.keys(errors).length) return { errors };
+  const now = Date.now();
+  const hash = await hashPassword(i.password);
+  const r = d.prepare(`INSERT INTO users(username, email, pass_hash, created_at, trial_ends_at, terms_accepted_at)
+    VALUES(?,?,?,?,?,?)`).run(i.username, i.email.toLowerCase(), hash, now, now + TRIAL_DAYS * DAY, now);
+  return { user: getUserById(Number(r.lastInsertRowid))! };
+}
+
+function getUserById(id: number): User | null {
+  return (usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at FROM users WHERE id=?").get(id) as User | undefined) ?? null;
+}
+
+/** Sign in with username or email. */
+export async function verifyLogin(login: string, password: string): Promise<User | null> {
+  const row = usersDb().prepare("SELECT id, pass_hash FROM users WHERE username = ? OR email = ?")
+    .get(login.trim(), login.trim().toLowerCase()) as { id: number; pass_hash: string } | undefined;
+  if (!row) { await checkPassword(password, await DUMMY); return null; }
+  return (await checkPassword(password, row.pass_hash)) ? getUserById(row.id) : null;
+}
+
+const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");
+
+export async function startSession(userId: number) {
+  const token = randomBytes(32).toString("base64url");
+  const now = Date.now();
+  const d = usersDb();
+  d.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+  d.prepare("INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES(?,?,?,?)")
+    .run(tokenHash(token), userId, now, now + SESSION_DAYS * DAY);
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_DAYS * 86_400,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
+export async function endSession() {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (token) usersDb().prepare("DELETE FROM sessions WHERE token_hash=?").run(tokenHash(token));
+  store.delete(SESSION_COOKIE);
+}
+
+export async function currentUser(): Promise<User | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  const row = usersDb().prepare("SELECT user_id FROM sessions WHERE token_hash=? AND expires_at > ?")
+    .get(tokenHash(token), Date.now()) as { user_id: number } | undefined;
+  return row ? getUserById(row.user_id) : null;
+}
+
+// ---------------------------------------------------------------- brute-force brake
+
+const attempts = new Map<string, { n: number; until: number }>();
+/** At most 10 tries per key per 15 minutes. Returns seconds to wait, or 0. */
+export function throttle(key: string): number {
+  const now = Date.now();
+  const a = attempts.get(key);
+  if (!a || a.until < now) { attempts.set(key, { n: 1, until: now + 15 * 60_000 }); return 0; }
+  a.n++;
+  return a.n > 10 ? Math.ceil((a.until - now) / 1000) : 0;
+}
+
+/** Only accept form posts from our own pages. */
+export function sameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  return !origin || origin === new URL(req.url).origin || origin === `${req.headers.get("x-forwarded-proto") ?? "http"}://${req.headers.get("host")}`;
+}
+
+export const clientIp = (req: Request) =>
+  req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";

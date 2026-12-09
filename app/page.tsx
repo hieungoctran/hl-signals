@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppLink, LandingAccount } from "@/components/account";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand";
 import { HeroVisual, LiveBadge, LiveSignals } from "@/components/landing-live";
@@ -15,7 +15,7 @@ const FAQ: [string, string][] = [
   ["Does it cover US stocks?",
     "Yes. Hyperliquid lists US stocks, indices and commodities as perps (NVDA, TSLA, AAPL, the S&P 500, gold and more). We follow top traders there too, plus wallets that specialise in stocks."],
   ["What does it cost?",
-    "It's free while we're in beta. Paid monthly plans with alerts are coming later, after a free trial."],
+    "Every new account gets 14 days free. After that, HL Signals will be a paid monthly plan — we'll tell you the price before you're charged."],
 ];
 
 export default function Landing() {
@@ -30,8 +30,7 @@ export default function Landing() {
             <a href="#faq" className="hover:text-fg">FAQ</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link href="/app/traders" className="btn btn-ghost btn-sm hidden sm:inline-flex">Top traders</Link>
-            <Link href="/app" className="btn btn-ink btn-sm">Open dashboard</Link>
+            <LandingAccount />
           </div>
         </div>
       </header>
@@ -51,7 +50,7 @@ export default function Landing() {
               US stock, which side they&apos;re on, how many agree, and where they got in.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/app" className="btn btn-brand">Open the dashboard — free</Link>
+              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free — 14 days">Open the dashboard</AppLink>
               <a href="#signals" className="btn btn-ghost">See live signals</a>
             </div>
             <div className="mt-7 flex flex-wrap gap-2 text-xs font-medium text-muted">
@@ -155,10 +154,10 @@ export default function Landing() {
             <h2 className="text-4xl font-extrabold tracking-tight">Stop guessing. Watch the traders who win.</h2>
             <p className="mt-4 text-lg text-white/70">Open the dashboard and see where the best Hyperliquid wallets stand — right now.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/app" className="btn btn-brand">Open the dashboard</Link>
-              <Link href="/app/stocks" className="btn border border-white/25 text-white">US stocks view</Link>
+              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free">Open the dashboard</AppLink>
+              <AppLink href="/app/stocks" className="btn border border-white/25 text-white" signedOut="Sign in" signedOutHref="/login">US stocks view</AppLink>
             </div>
-            <p className="mt-5 text-sm text-white/50">Free during beta. No sign-up needed yet.</p>
+            <p className="mt-5 text-sm text-white/50">Free for 14 days. Create an account to get in.</p>
           </div>
         </div>
       </section>

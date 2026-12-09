@@ -11,7 +11,7 @@ export function openDb(): DatabaseSync {
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
-    PRAGMA busy_timeout = 5000;
+    PRAGMA busy_timeout = 30000;
 
     CREATE TABLE IF NOT EXISTS traders (
       address        TEXT PRIMARY KEY,
@@ -145,6 +145,7 @@ export function openDb(): DatabaseSync {
   `);
 
   // Columns added after the first release.
+  addColumn(db, "positions", "opened_before", "INTEGER"); // open time unknown, but no later than this
   addColumn(db, "traders", "source", "TEXT DEFAULT 'leaderboard'"); // leaderboard | stocks
   addColumn(db, "traders", "stock_account_value", "REAL");
   addColumn(db, "traders", "last_polled_xyz", "INTEGER");

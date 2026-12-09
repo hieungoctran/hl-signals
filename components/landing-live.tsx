@@ -1,6 +1,6 @@
 "use client";
+import { AppLink } from "@/components/account";
 import { CoinName } from "@/components/coin";
-import Link from "next/link";
 import { useState } from "react";
 import { useLive } from "@/components/live";
 import { SignalCard, SidePill, pickSignals } from "@/components/signal-card";
@@ -108,9 +108,10 @@ export function LiveSignals() {
           Top traders are split on every {market === "stocks" ? "ticker" : "coin"} right now — no clear signal. That happens; we only call it when they agree.
         </div>
       )}
-      <Link href={market === "stocks" ? "/app/stocks" : "/app"} className="mt-5 inline-block text-sm font-semibold text-brand hover:underline">
+      <AppLink href={market === "stocks" ? "/app/stocks" : "/app"} className="mt-5 inline-block text-sm font-semibold text-brand hover:underline"
+        signedOut={<>Sign up to see every {market === "stocks" ? "ticker" : "coin"} →</>}>
         See every {market === "stocks" ? "ticker" : "coin"} in the dashboard →
-      </Link>
+      </AppLink>
     </div>
   );
 }

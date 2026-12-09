@@ -52,7 +52,9 @@ export function PositionsTable({ rows, by, now }: { rows: PositionRow[]; by: "tr
               <Td>{pct(p.roe)}</Td>
               <Td>{p.leverage}x {p.lev_type === "isolated" ? <span className="text-muted">iso</span> : null}</Td>
               <Td muted={p.liq_px === null}>{price(p.liq_px)}</Td>
-              <Td muted>{p.opened_at ? ago(p.opened_at, now) : "before tracking"}</Td>
+              <Td muted>{p.opened_at ? ago(p.opened_at, now)
+                : p.opened_before ? <span title="Opened before the oldest trade we can see">over {ago(p.opened_before, now)}</span>
+                : "checking…"}</Td>
             </tr>
           ))}
         </tbody>
