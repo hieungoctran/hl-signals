@@ -1,0 +1,1737 @@
+{
+ "0G": {
+  "logo": true,
+  "color": "#9c53d9",
+  "raw": "#b75fff"
+ },
+ "2Z": {
+  "logo": true,
+  "color": "#007cb8",
+  "raw": "#16b5f4"
+ },
+ "AAVE": {
+  "logo": true,
+  "color": "#b6509e",
+  "raw": "#b6509e"
+ },
+ "ACE": {
+  "logo": true,
+  "color": "#9c6d1b",
+  "raw": "#b9883c"
+ },
+ "ADA": {
+  "logo": true,
+  "color": "#0033ad",
+  "raw": "#0033ad"
+ },
+ "AERO": {
+  "logo": true,
+  "color": "#0433ff",
+  "raw": "#0433ff"
+ },
+ "AI": {
+  "logo": true,
+  "color": "#d43c41",
+  "raw": "#f45b5b"
+ },
+ "AI16Z": {
+  "logo": true,
+  "color": "#bf5700",
+  "raw": "#f68915"
+ },
+ "AIXBT": {
+  "logo": true,
+  "color": "#915bd1",
+  "raw": "#ac77f0"
+ },
+ "ALGO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "ALT": {
+  "logo": true,
+  "color": "#6266d2",
+  "raw": "#6266d2"
+ },
+ "ANIME": {
+  "logo": true,
+  "color": "#a66600",
+  "raw": "#e19d3d"
+ },
+ "APE": {
+  "logo": true,
+  "color": "#825ed9",
+  "raw": "#a281ff"
+ },
+ "APEX": {
+  "logo": true,
+  "color": "#946e00",
+  "raw": "#fed702"
+ },
+ "APT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "AR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "ARB": {
+  "logo": true,
+  "color": "#0077c9",
+  "raw": "#12aaff"
+ },
+ "ARK": {
+  "logo": true,
+  "color": "#d8372a",
+  "raw": "#f70000"
+ },
+ "ASTER": {
+  "logo": true,
+  "color": "#8f704b",
+  "raw": "#f6d3ab"
+ },
+ "ATOM": {
+  "logo": true,
+  "color": "#6f7390",
+  "raw": "#6f7390"
+ },
+ "AVAX": {
+  "logo": true,
+  "color": "#dc383b",
+  "raw": "#e84142"
+ },
+ "AVNT": {
+  "logo": true,
+  "color": "#7e11fd",
+  "raw": "#7e11fd"
+ },
+ "AXS": {
+  "logo": true,
+  "color": "#0055d5",
+  "raw": "#0055d5"
+ },
+ "AZTEC": {
+  "logo": true,
+  "color": "#607f00",
+  "raw": "#d4ff28"
+ },
+ "BABY": {
+  "logo": true,
+  "color": "#5a7d6d",
+  "raw": "#d2f9e6"
+ },
+ "BADGER": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "BANANA": {
+  "logo": true,
+  "color": "#8f722f",
+  "raw": "#efcf8c"
+ },
+ "BCH": {
+  "logo": true,
+  "color": "#008556",
+  "raw": "#0ac18e"
+ },
+ "BERA": {
+  "logo": true,
+  "color": "#814625",
+  "raw": "#814625"
+ },
+ "BIGTIME": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "BIO": {
+  "logo": true,
+  "color": "#617c4a",
+  "raw": "#d2f1ba"
+ },
+ "BLAST": {
+  "logo": true,
+  "color": "#7c7700",
+  "raw": "#fcfc03"
+ },
+ "BLUR": {
+  "logo": true,
+  "color": "#c75000",
+  "raw": "#ff8300"
+ },
+ "BLZ": {
+  "logo": true,
+  "color": "#b945b8",
+  "raw": "#ff00ff"
+ },
+ "BNB": {
+  "logo": true,
+  "color": "#9f6b00",
+  "raw": "#f0b90b"
+ },
+ "BNT": {
+  "logo": true,
+  "color": "#000d2b",
+  "raw": "#000d2b"
+ },
+ "BOME": {
+  "logo": true,
+  "color": "#50832b",
+  "raw": "#50832b"
+ },
+ "BRETT": {
+  "logo": true,
+  "color": "#007c9e",
+  "raw": "#007c9e"
+ },
+ "BSV": {
+  "logo": true,
+  "color": "#a06b00",
+  "raw": "#eab300"
+ },
+ "BTC": {
+  "logo": true,
+  "color": "#ba5b00",
+  "raw": "#f7931a"
+ },
+ "CAKE": {
+  "logo": true,
+  "color": "#633001",
+  "raw": "#633001"
+ },
+ "CASHCAT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "CATI": {
+  "logo": true,
+  "color": "#9a6d00",
+  "raw": "#d4a44b"
+ },
+ "CC": {
+  "logo": true,
+  "color": "#747c00",
+  "raw": "#f3ff97"
+ },
+ "CELO": {
+  "logo": true,
+  "color": "#7c7a00",
+  "raw": "#fcff52"
+ },
+ "CFX": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "CHILLGUY": {
+  "logo": true,
+  "color": "#435136",
+  "raw": "#435136"
+ },
+ "CHIP": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "COMP": {
+  "logo": true,
+  "color": "#00864e",
+  "raw": "#00d395"
+ },
+ "CRV": {
+  "logo": true,
+  "color": "#0000ff",
+  "raw": "#0000ff"
+ },
+ "CYBER": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "DASH": {
+  "logo": true,
+  "color": "#0077cc",
+  "raw": "#008de4"
+ },
+ "DOGE": {
+  "logo": true,
+  "color": "#8a7226",
+  "raw": "#cfb66c"
+ },
+ "DOOD": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "DOT": {
+  "logo": true,
+  "color": "#e6007a",
+  "raw": "#e6007a"
+ },
+ "DYDX": {
+  "logo": true,
+  "color": "#6564ec",
+  "raw": "#6966ff"
+ },
+ "DYM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "EIGEN": {
+  "logo": true,
+  "color": "#1a0c6d",
+  "raw": "#1a0c6d"
+ },
+ "ENA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "ENS": {
+  "logo": true,
+  "color": "#6d749e",
+  "raw": "#a0a8d4"
+ },
+ "ETC": {
+  "logo": true,
+  "color": "#008800",
+  "raw": "#3ab83a"
+ },
+ "ETH": {
+  "logo": true,
+  "color": "#546ed9",
+  "raw": "#627eea"
+ },
+ "ETHFI": {
+  "logo": true,
+  "color": "#9c52d7",
+  "raw": "#b45afa"
+ },
+ "FARTCOIN": {
+  "logo": true,
+  "color": "#1a1636",
+  "raw": "#1a1636"
+ },
+ "FET": {
+  "logo": true,
+  "color": "#202944",
+  "raw": "#202944"
+ },
+ "FIL": {
+  "logo": true,
+  "color": "#0073e0",
+  "raw": "#0090ff"
+ },
+ "FOGO": {
+  "logo": true,
+  "color": "#d73915",
+  "raw": "#fa3800"
+ },
+ "FRIEND": {
+  "logo": true,
+  "color": "#33808d",
+  "raw": "#a3effd"
+ },
+ "FTM": {
+  "logo": true,
+  "color": "#1969ff",
+  "raw": "#1969ff"
+ },
+ "FTT": {
+  "logo": true,
+  "color": "#00819c",
+  "raw": "#02a6c2"
+ },
+ "FXS": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "GALA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "GAS": {
+  "logo": true,
+  "color": "#008844",
+  "raw": "#01e397"
+ },
+ "GMT": {
+  "logo": true,
+  "color": "#776942",
+  "raw": "#776942"
+ },
+ "GMX": {
+  "logo": true,
+  "color": "#4e09f8",
+  "raw": "#4e09f8"
+ },
+ "GOAT": {
+  "logo": true,
+  "color": "#5d7e6a",
+  "raw": "#8fb29d"
+ },
+ "GRAM": {
+  "logo": true,
+  "color": "#0078c9",
+  "raw": "#30a1f5"
+ },
+ "GRASS": {
+  "logo": true,
+  "color": "#4d8400",
+  "raw": "#acf601"
+ },
+ "GRIFFAIN": {
+  "logo": true,
+  "color": "#298630",
+  "raw": "#9ffa9f"
+ },
+ "HBAR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "HEMI": {
+  "logo": true,
+  "color": "#d44200",
+  "raw": "#ff6a00"
+ },
+ "HMSTR": {
+  "logo": true,
+  "color": "#b45f00",
+  "raw": "#fea404"
+ },
+ "HPOS": {
+  "logo": true,
+  "color": "#bc1e2d",
+  "raw": "#bc1e2d"
+ },
+ "HYPE": {
+  "logo": true,
+  "color": "#068571",
+  "raw": "#97fce4"
+ },
+ "HYPER": {
+  "logo": true,
+  "color": "#b749a6",
+  "raw": "#dc6cc9"
+ },
+ "ICP": {
+  "logo": true,
+  "color": "#cc4350",
+  "raw": "#d74d59"
+ },
+ "ILV": {
+  "logo": true,
+  "color": "#c204ec",
+  "raw": "#c204ec"
+ },
+ "IMX": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "INIT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "INJ": {
+  "logo": true,
+  "color": "#4d3dff",
+  "raw": "#4d3dff"
+ },
+ "IO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "IOTA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "IP": {
+  "logo": true,
+  "color": "#937100",
+  "raw": "#cca831"
+ },
+ "JELLY": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "JTO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "JUP": {
+  "logo": true,
+  "color": "#5d8200",
+  "raw": "#c7f284"
+ },
+ "KAITO": {
+  "logo": true,
+  "color": "#00866a",
+  "raw": "#32ffdc"
+ },
+ "KAS": {
+  "logo": true,
+  "color": "#00866c",
+  "raw": "#49eacb"
+ },
+ "LAUNCHCOIN": {
+  "logo": true,
+  "color": "#008900",
+  "raw": "#5ecc57"
+ },
+ "LAYER": {
+  "logo": true,
+  "color": "#2b6558",
+  "raw": "#2b6558"
+ },
+ "LDO": {
+  "logo": true,
+  "color": "#0066ff",
+  "raw": "#06f"
+ },
+ "LINEA": {
+  "logo": true,
+  "color": "#007f9d",
+  "raw": "#61dfff"
+ },
+ "LINK": {
+  "logo": true,
+  "color": "#2a5ada",
+  "raw": "#2a5ada"
+ },
+ "LISTA": {
+  "logo": true,
+  "color": "#987000",
+  "raw": "#ffd605"
+ },
+ "LIT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "LOOM": {
+  "logo": true,
+  "color": "#00818a",
+  "raw": "#4bc0c8"
+ },
+ "LTC": {
+  "logo": true,
+  "color": "#345d9d",
+  "raw": "#345d9d"
+ },
+ "MANTA": {
+  "logo": true,
+  "color": "#cc378b",
+  "raw": "#ff66b7"
+ },
+ "MATIC": {
+  "logo": true,
+  "color": "#8247e5",
+  "raw": "#8247e5"
+ },
+ "MAV": {
+  "logo": true,
+  "color": "#780eff",
+  "raw": "#780eff"
+ },
+ "MAVIA": {
+  "logo": true,
+  "color": "#215dd6",
+  "raw": "#215dd6"
+ },
+ "ME": {
+  "logo": true,
+  "color": "#d63671",
+  "raw": "#f30676"
+ },
+ "MEGA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "MELANIA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "MEME": {
+  "logo": true,
+  "color": "#8a7200",
+  "raw": "#ffe84f"
+ },
+ "MERL": {
+  "logo": true,
+  "color": "#6335ff",
+  "raw": "#6335ff"
+ },
+ "MET": {
+  "logo": true,
+  "color": "#6e45ff",
+  "raw": "#6e45ff"
+ },
+ "MEW": {
+  "logo": true,
+  "color": "#db3934",
+  "raw": "#ec1c24"
+ },
+ "MINA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "MKR": {
+  "logo": true,
+  "color": "#0c8675",
+  "raw": "#6acebb"
+ },
+ "MNT": {
+  "logo": true,
+  "color": "#008568",
+  "raw": "#2ec1a1"
+ },
+ "MON": {
+  "logo": true,
+  "color": "#755ee8",
+  "raw": "#836ef9"
+ },
+ "MOODENG": {
+  "logo": true,
+  "color": "#1f5926",
+  "raw": "#1f5926"
+ },
+ "MORPHO": {
+  "logo": true,
+  "color": "#2c6dea",
+  "raw": "#2470ff"
+ },
+ "MOVE": {
+  "logo": true,
+  "color": "#a06d00",
+  "raw": "#f1bb15"
+ },
+ "NEAR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "NEIROETH": {
+  "logo": true,
+  "color": "#a42720",
+  "raw": "#a42720"
+ },
+ "NEO": {
+  "logo": true,
+  "color": "#008743",
+  "raw": "#00e599"
+ },
+ "NFTI": {
+  "logo": true,
+  "color": "#29796e",
+  "raw": "#29796e"
+ },
+ "NIL": {
+  "logo": true,
+  "color": "#0000ff",
+  "raw": "#0000ff"
+ },
+ "NOT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "NTRN": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "NXPC": {
+  "logo": true,
+  "color": "#2e35e2",
+  "raw": "#2e35e2"
+ },
+ "OGN": {
+  "logo": true,
+  "color": "#0571e9",
+  "raw": "#0074f0"
+ },
+ "OM": {
+  "logo": true,
+  "color": "#b45390",
+  "raw": "#ff97d6"
+ },
+ "OMNI": {
+  "logo": true,
+  "color": "#0564ff",
+  "raw": "#0564ff"
+ },
+ "ONDO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "OP": {
+  "logo": true,
+  "color": "#db3835",
+  "raw": "#ff0420"
+ },
+ "ORBS": {
+  "logo": true,
+  "color": "#556195",
+  "raw": "#556195"
+ },
+ "ORDI": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "OX": {
+  "logo": true,
+  "color": "#a56454",
+  "raw": "#ffb7a5"
+ },
+ "PANDORA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "PAXG": {
+  "logo": true,
+  "color": "#807700",
+  "raw": "#ede70a"
+ },
+ "PENDLE": {
+  "logo": true,
+  "color": "#152e51",
+  "raw": "#152e51"
+ },
+ "PENGU": {
+  "logo": true,
+  "color": "#a56900",
+  "raw": "#f1b049"
+ },
+ "PIXEL": {
+  "logo": true,
+  "color": "#378600",
+  "raw": "#69bd00"
+ },
+ "PNUT": {
+  "logo": true,
+  "color": "#af6339",
+  "raw": "#d3845a"
+ },
+ "POL": {
+  "logo": true,
+  "color": "#8247e5",
+  "raw": "#8247e5"
+ },
+ "POLYX": {
+  "logo": true,
+  "color": "#d63363",
+  "raw": "#ff2e72"
+ },
+ "PONS": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "POPCAT": {
+  "logo": true,
+  "color": "#673b36",
+  "raw": "#673b36"
+ },
+ "PROMPT": {
+  "logo": true,
+  "color": "#81734f",
+  "raw": "#dfd0a9"
+ },
+ "PROVE": {
+  "logo": true,
+  "color": "#c83e9e",
+  "raw": "#fe11c5"
+ },
+ "PUMP": {
+  "logo": true,
+  "color": "#008749",
+  "raw": "#54d490"
+ },
+ "PURR": {
+  "logo": true,
+  "color": "#317f97",
+  "raw": "#88d4ee"
+ },
+ "PYTH": {
+  "logo": true,
+  "color": "#110f24",
+  "raw": "#110f24"
+ },
+ "RDNT": {
+  "logo": true,
+  "color": "#5f00fa",
+  "raw": "#5f00fa"
+ },
+ "RENDER": {
+  "logo": true,
+  "color": "#cf1011",
+  "raw": "#cf1011"
+ },
+ "REQ": {
+  "logo": true,
+  "color": "#00884a",
+  "raw": "#00e6a0"
+ },
+ "RESOLV": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "REZ": {
+  "logo": true,
+  "color": "#008a00",
+  "raw": "#3ed923"
+ },
+ "RLB": {
+  "logo": true,
+  "color": "#b75f00",
+  "raw": "#fea101"
+ },
+ "RNDR": {
+  "logo": true,
+  "color": "#cf1011",
+  "raw": "#cf1011"
+ },
+ "RSR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "RUNE": {
+  "logo": true,
+  "color": "#00882d",
+  "raw": "#33ff99"
+ },
+ "S": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "SAGA": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "SAND": {
+  "logo": true,
+  "color": "#0071e7",
+  "raw": "#0084ff"
+ },
+ "SCR": {
+  "logo": true,
+  "color": "#946f3d",
+  "raw": "#ebc28e"
+ },
+ "SEI": {
+  "logo": true,
+  "color": "#9d1f19",
+  "raw": "#9d1f19"
+ },
+ "SHIA": {
+  "logo": true,
+  "color": "#c74f00",
+  "raw": "#fc7f04"
+ },
+ "SKR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "SKY": {
+  "logo": true,
+  "color": "#8a59e3",
+  "raw": "#a273ff"
+ },
+ "SNX": {
+  "logo": true,
+  "color": "#007ea9",
+  "raw": "#00d1ff"
+ },
+ "SOL": {
+  "logo": true,
+  "color": "#ae49c4",
+  "raw": "#dc1fff"
+ },
+ "SOPH": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "SPX": {
+  "logo": true,
+  "color": "#9e6d00",
+  "raw": "#d5a141"
+ },
+ "STABLE": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "STBL": {
+  "logo": true,
+  "color": "#8a61b8",
+  "raw": "#8a61b8"
+ },
+ "STG": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "STRAX": {
+  "logo": true,
+  "color": "#007bbc",
+  "raw": "#1387c9"
+ },
+ "STRK": {
+  "logo": true,
+  "color": "#c25448",
+  "raw": "#ec796b"
+ },
+ "STX": {
+  "logo": true,
+  "color": "#5546ff",
+  "raw": "#5546ff"
+ },
+ "SUI": {
+  "logo": true,
+  "color": "#1777cf",
+  "raw": "#4ca3ff"
+ },
+ "SUPER": {
+  "logo": true,
+  "color": "#008385",
+  "raw": "#00eaea"
+ },
+ "SUSHI": {
+  "logo": true,
+  "color": "#d13781",
+  "raw": "#fa52a0"
+ },
+ "SYRUP": {
+  "logo": true,
+  "color": "#cb4b17",
+  "raw": "#fc784a"
+ },
+ "TAO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "TIA": {
+  "logo": true,
+  "color": "#7b2bf9",
+  "raw": "#7b2bf9"
+ },
+ "TNSR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "TON": {
+  "logo": true,
+  "color": "#0079c8",
+  "raw": "#0098ea"
+ },
+ "TRB": {
+  "logo": true,
+  "color": "#00892b",
+  "raw": "#00ff8f"
+ },
+ "TRUMP": {
+  "logo": true,
+  "color": "#926f00",
+  "raw": "#e5c064"
+ },
+ "TRX": {
+  "logo": true,
+  "color": "#ec0927",
+  "raw": "#ec0927"
+ },
+ "TST": {
+  "logo": true,
+  "color": "#a36a00",
+  "raw": "#eeb207"
+ },
+ "TURBO": {
+  "logo": true,
+  "color": "#9c6d00",
+  "raw": "#fac901"
+ },
+ "UMA": {
+  "logo": true,
+  "color": "#db3739",
+  "raw": "#ff4a4a"
+ },
+ "UNI": {
+  "logo": true,
+  "color": "#d73670",
+  "raw": "#ff007a"
+ },
+ "UNIBOT": {
+  "logo": true,
+  "color": "#a13987",
+  "raw": "#a13987"
+ },
+ "USELESS": {
+  "logo": true,
+  "color": "#8a7240",
+  "raw": "#ecd29d"
+ },
+ "USTC": {
+  "logo": true,
+  "color": "#d01e43",
+  "raw": "#d01e43"
+ },
+ "USUAL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "VINE": {
+  "logo": true,
+  "color": "#00865a",
+  "raw": "#01bf8f"
+ },
+ "VIRTUAL": {
+  "logo": true,
+  "color": "#00848b",
+  "raw": "#44bcc3"
+ },
+ "VVV": {
+  "logo": true,
+  "color": "#dd3300",
+  "raw": "#dd3300"
+ },
+ "W": {
+  "logo": true,
+  "color": "#7168be",
+  "raw": "#7168be"
+ },
+ "WCT": {
+  "logo": true,
+  "color": "#0075db",
+  "raw": "#0c88f0"
+ },
+ "WIF": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "WLD": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "WLFI": {
+  "logo": true,
+  "color": "#a26800",
+  "raw": "#eaac08"
+ },
+ "XAI": {
+  "logo": true,
+  "color": "#da3732",
+  "raw": "#f30019"
+ },
+ "XLM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "XMR": {
+  "logo": true,
+  "color": "#cf4700",
+  "raw": "#f26822"
+ },
+ "XPL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "XRP": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "XTEN": {
+  "logo": true,
+  "color": "#008653",
+  "raw": "#00bc84"
+ },
+ "YGG": {
+  "logo": true,
+  "color": "#7b7b00",
+  "raw": "#f8fb83"
+ },
+ "YZY": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "ZEC": {
+  "logo": true,
+  "color": "#996d00",
+  "raw": "#fdce58"
+ },
+ "ZEN": {
+  "logo": true,
+  "color": "#007bc0",
+  "raw": "#0e9de5"
+ },
+ "ZEREBRO": {
+  "logo": true,
+  "color": "#293a95",
+  "raw": "#293a95"
+ },
+ "ZETA": {
+  "logo": true,
+  "color": "#005741",
+  "raw": "#005741"
+ },
+ "ZK": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "ZORA": {
+  "logo": true,
+  "color": "#3b68e1",
+  "raw": "#3b68e1"
+ },
+ "ZRO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "kBONK": {
+  "logo": true,
+  "color": "#ce1c21",
+  "raw": "#ce1c21"
+ },
+ "kDOGS": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "kFLOKI": {
+  "logo": true,
+  "color": "#ba5c00",
+  "raw": "#f79422"
+ },
+ "kLUNC": {
+  "logo": true,
+  "color": "#d34600",
+  "raw": "#fe6e09"
+ },
+ "kNEIRO": {
+  "logo": true,
+  "color": "#867600",
+  "raw": "#eede70"
+ },
+ "kPEPE": {
+  "logo": true,
+  "color": "#3d8632",
+  "raw": "#4c9541"
+ },
+ "kSHIB": {
+  "logo": true,
+  "color": "#db3a2c",
+  "raw": "#f00500"
+ },
+ "xyz:AAOI": {
+  "logo": true,
+  "color": "#5d478f",
+  "raw": "#5d478f"
+ },
+ "xyz:AAPL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:ALUMINIUM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:AMAT": {
+  "logo": true,
+  "color": "#007eb5",
+  "raw": "#1d8dc5"
+ },
+ "xyz:AMD": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:AMZN": {
+  "logo": true,
+  "color": "#bb5a00",
+  "raw": "#ff9900"
+ },
+ "xyz:ANT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:ASML": {
+  "logo": true,
+  "color": "#0f238c",
+  "raw": "#0f238c"
+ },
+ "xyz:BABA": {
+  "logo": true,
+  "color": "#d93b14",
+  "raw": "#fb3d04"
+ },
+ "xyz:BB": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:BMNR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:BRENTOIL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:BX": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:CAMBRICON": {
+  "logo": true,
+  "color": "#006dff",
+  "raw": "#006dff"
+ },
+ "xyz:CATL": {
+  "logo": true,
+  "color": "#023694",
+  "raw": "#023694"
+ },
+ "xyz:CBRS": {
+  "logo": true,
+  "color": "#d84104",
+  "raw": "#f1592a"
+ },
+ "xyz:CL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:COIN": {
+  "logo": true,
+  "color": "#0052ff",
+  "raw": "#0052ff"
+ },
+ "xyz:COST": {
+  "logo": true,
+  "color": "#e31837",
+  "raw": "#e31837"
+ },
+ "xyz:CRCL": {
+  "logo": true,
+  "color": "#008742",
+  "raw": "#4ee498"
+ },
+ "xyz:CRWD": {
+  "logo": true,
+  "color": "#d8362a",
+  "raw": "#fc0001"
+ },
+ "xyz:CRWV": {
+  "logo": true,
+  "color": "#173ade",
+  "raw": "#173ade"
+ },
+ "xyz:CVX": {
+  "logo": true,
+  "color": "#e81736",
+  "raw": "#e81736"
+ },
+ "xyz:CXMT": {
+  "logo": true,
+  "color": "#146dc6",
+  "raw": "#146dc6"
+ },
+ "xyz:DELL": {
+  "logo": true,
+  "color": "#007cbf",
+  "raw": "#017fc2"
+ },
+ "xyz:DKNG": {
+  "logo": true,
+  "color": "#328500",
+  "raw": "#61b50e"
+ },
+ "xyz:DRAM": {
+  "logo": true,
+  "color": "#24344b",
+  "raw": "#24344b"
+ },
+ "xyz:EUR": {
+  "logo": true,
+  "color": "#1565c0",
+  "raw": "#1565c0"
+ },
+ "xyz:EWJ": {
+  "logo": true,
+  "color": "#a16800",
+  "raw": "#f9bd29"
+ },
+ "xyz:EWY": {
+  "logo": true,
+  "color": "#a16800",
+  "raw": "#f9bd29"
+ },
+ "xyz:EWZ": {
+  "logo": true,
+  "color": "#24344b",
+  "raw": "#24344b"
+ },
+ "xyz:GBP": {
+  "logo": true,
+  "color": "#d63a3b",
+  "raw": "#ef5350"
+ },
+ "xyz:GEV": {
+  "logo": true,
+  "color": "#005e60",
+  "raw": "#005e60"
+ },
+ "xyz:GLW": {
+  "logo": true,
+  "color": "#0042c2",
+  "raw": "#0042c2"
+ },
+ "xyz:GME": {
+  "logo": true,
+  "color": "#d9372a",
+  "raw": "#fd0000"
+ },
+ "xyz:GOLD": {
+  "logo": true,
+  "color": "#a26900",
+  "raw": "#d69a00"
+ },
+ "xyz:GOOGL": {
+  "logo": true,
+  "color": "#d93632",
+  "raw": "#ff4540"
+ },
+ "xyz:HIMS": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:HO": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:HOOD": {
+  "logo": true,
+  "color": "#5d8100",
+  "raw": "#ccff00"
+ },
+ "xyz:HYUNDAI": {
+  "logo": true,
+  "color": "#002c5f",
+  "raw": "#002c5f"
+ },
+ "xyz:IBM": {
+  "logo": true,
+  "color": "#0e61fe",
+  "raw": "#0e61fe"
+ },
+ "xyz:ICE": {
+  "logo": true,
+  "color": "#487c90",
+  "raw": "#9ad0e6"
+ },
+ "xyz:INNOLIGHT": {
+  "logo": true,
+  "color": "#0080a5",
+  "raw": "#50c5ed"
+ },
+ "xyz:INTC": {
+  "logo": true,
+  "color": "#007db0",
+  "raw": "#00c6fc"
+ },
+ "xyz:IREN": {
+  "logo": true,
+  "color": "#0b344f",
+  "raw": "#0b344f"
+ },
+ "xyz:JIO": {
+  "logo": true,
+  "color": "#2b3990",
+  "raw": "#2b3990"
+ },
+ "xyz:JP225": {
+  "logo": true,
+  "color": "#bc002d",
+  "raw": "#bc002d"
+ },
+ "xyz:JPY": {
+  "logo": true,
+  "color": "#da3548",
+  "raw": "#f7525f"
+ },
+ "xyz:KIOXIA": {
+  "logo": true,
+  "color": "#007fb0",
+  "raw": "#1abbef"
+ },
+ "xyz:KORU": {
+  "logo": true,
+  "color": "#0063a6",
+  "raw": "#0063a6"
+ },
+ "xyz:KR200": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:LITE": {
+  "logo": true,
+  "color": "#c91a88",
+  "raw": "#c91a88"
+ },
+ "xyz:LLY": {
+  "logo": true,
+  "color": "#d52b1e",
+  "raw": "#d52b1e"
+ },
+ "xyz:LRCX": {
+  "logo": true,
+  "color": "#005388",
+  "raw": "#005388"
+ },
+ "xyz:LYTE": {
+  "logo": true,
+  "color": "#5b5cf1",
+  "raw": "#5b5cf1"
+ },
+ "xyz:MAGS": {
+  "logo": true,
+  "color": "#5b5cf1",
+  "raw": "#5b5cf1"
+ },
+ "xyz:META": {
+  "logo": true,
+  "color": "#0064e0",
+  "raw": "#0064e0"
+ },
+ "xyz:MINIMAX": {
+  "logo": true,
+  "color": "#e11a80",
+  "raw": "#e11a80"
+ },
+ "xyz:MRVL": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:MSFT": {
+  "logo": true,
+  "color": "#d93e00",
+  "raw": "#f1511b"
+ },
+ "xyz:MSTR": {
+  "logo": true,
+  "color": "#d34200",
+  "raw": "#fa6710"
+ },
+ "xyz:MU": {
+  "logo": true,
+  "color": "#b502ee",
+  "raw": "#b502ee"
+ },
+ "xyz:MUU": {
+  "logo": true,
+  "color": "#0063a6",
+  "raw": "#0063a6"
+ },
+ "xyz:NBIS": {
+  "logo": true,
+  "color": "#687d00",
+  "raw": "#e1ff4f"
+ },
+ "xyz:NCLD": {
+  "logo": true,
+  "color": "#5b5cf1",
+  "raw": "#5b5cf1"
+ },
+ "xyz:NET": {
+  "logo": true,
+  "color": "#c35500",
+  "raw": "#f48120"
+ },
+ "xyz:NFLX": {
+  "logo": true,
+  "color": "#e50914",
+  "raw": "#e50914"
+ },
+ "xyz:NIFTY": {
+  "logo": true,
+  "color": "#a16800",
+  "raw": "#f9bd29"
+ },
+ "xyz:NOK": {
+  "logo": true,
+  "color": "#008484",
+  "raw": "#07fcfa"
+ },
+ "xyz:NOW": {
+  "logo": true,
+  "color": "#008a00",
+  "raw": "#62d84e"
+ },
+ "xyz:NVDA": {
+  "logo": true,
+  "color": "#448300",
+  "raw": "#76b900"
+ },
+ "xyz:ORCL": {
+  "logo": true,
+  "color": "#c74634",
+  "raw": "#c74634"
+ },
+ "xyz:OURA": {
+  "logo": true,
+  "color": "#2f4b73",
+  "raw": "#2f4b73"
+ },
+ "xyz:PALLADIUM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:PANW": {
+  "logo": true,
+  "color": "#d83b04",
+  "raw": "#fa592d"
+ },
+ "xyz:PLATINUM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:PLTR": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:QNT": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:RBLX": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:RDDT": {
+  "logo": true,
+  "color": "#da3d0b",
+  "raw": "#ff4500"
+ },
+ "xyz:RELIANCE": {
+  "logo": true,
+  "color": "#936e28",
+  "raw": "#d2ab67"
+ },
+ "xyz:RIVN": {
+  "logo": true,
+  "color": "#ac6200",
+  "raw": "#ffb100"
+ },
+ "xyz:RKLB": {
+  "logo": true,
+  "color": "#e42727",
+  "raw": "#e42727"
+ },
+ "xyz:SHAZ": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:SILVER": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:SKHX": {
+  "logo": true,
+  "color": "#e31837",
+  "raw": "#e31837"
+ },
+ "xyz:SKHY": {
+  "logo": true,
+  "color": "#e31837",
+  "raw": "#e31837"
+ },
+ "xyz:SMCI": {
+  "logo": true,
+  "color": "#d7282f",
+  "raw": "#d7282f"
+ },
+ "xyz:SMH": {
+  "logo": true,
+  "color": "#24344b",
+  "raw": "#24344b"
+ },
+ "xyz:SMSN": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:SNDK": {
+  "logo": true,
+  "color": "#e10600",
+  "raw": "#e10600"
+ },
+ "xyz:SNOW": {
+  "logo": true,
+  "color": "#007eae",
+  "raw": "#21b3e6"
+ },
+ "xyz:SNXX": {
+  "logo": true,
+  "color": "#e10600",
+  "raw": "#e10600"
+ },
+ "xyz:SOFTBANK": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:SOXL": {
+  "logo": true,
+  "color": "#0063a6",
+  "raw": "#0063a6"
+ },
+ "xyz:SOXS": {
+  "logo": true,
+  "color": "#0063a6",
+  "raw": "#0063a6"
+ },
+ "xyz:SP500": {
+  "logo": true,
+  "color": "#d6002a",
+  "raw": "#d6002a"
+ },
+ "xyz:SPCX": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:STRC": {
+  "logo": true,
+  "color": "#d34200",
+  "raw": "#fa6710"
+ },
+ "xyz:TLT": {
+  "logo": true,
+  "color": "#24344b",
+  "raw": "#24344b"
+ },
+ "xyz:TQQQ": {
+  "logo": true,
+  "color": "#a16800",
+  "raw": "#f9bd29"
+ },
+ "xyz:TSLA": {
+  "logo": true,
+  "color": "#e31937",
+  "raw": "#e31937"
+ },
+ "xyz:TSM": {
+  "logo": true,
+  "color": "#e60012",
+  "raw": "#e60012"
+ },
+ "xyz:TTWO": {
+  "logo": true,
+  "color": "#1476c6",
+  "raw": "#1476c6"
+ },
+ "xyz:TWST": {
+  "logo": true,
+  "color": "#008752",
+  "raw": "#20da9f"
+ },
+ "xyz:UMC": {
+  "logo": true,
+  "color": "#18479f",
+  "raw": "#18479f"
+ },
+ "xyz:UNITREE": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:URANIUM": {
+  "logo": true,
+  "color": null,
+  "raw": null
+ },
+ "xyz:USAR": {
+  "logo": true,
+  "color": "#2b3d51",
+  "raw": "#2b3d51"
+ },
+ "xyz:WDC": {
+  "logo": true,
+  "color": "#2266ff",
+  "raw": "#2266ff"
+ },
+ "xyz:XLE": {
+  "logo": true,
+  "color": "#00809a",
+  "raw": "#00b8d4"
+ },
+ "xyz:XYZ100": {
+  "logo": true,
+  "color": "#a16800",
+  "raw": "#f9bd29"
+ },
+ "xyz:ZHIPU": {
+  "logo": true,
+  "color": "#008a00",
+  "raw": "#00ef18"
+ },
+ "xyz:ZM": {
+  "logo": true,
+  "color": "#0b5cff",
+  "raw": "#0b5cff"
+ }
+}

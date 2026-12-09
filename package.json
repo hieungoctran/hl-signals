@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "worker": "node worker/index.ts",
+    "backtest": "node worker/backtest.ts",
+    "logos": "node scripts/fetch-logos.mjs"
   },
   "dependencies": {
     "next": "16.5.1",
@@ -15,7 +18,7 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^26.6.11",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

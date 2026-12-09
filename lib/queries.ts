@@ -1,0 +1,274 @@
+import { getDb } from "./db";
+
+export type Status = {
+  ready: boolean;
+  tracked: number;
+  lastCycleAt: number | null;
+  lastCycleMs: number | null;
+  leaderboardAt: number | null;
+};
+
+export type CoinRow = {
+  coin: string;
+  long_count: number;
+  short_count: number;
+  long_ntl: number;
+  short_ntl: number;
+  bias: number;
+  bias_1h: number | null;
+  avg_lev: number;
+  long_entry: number | null;
+  short_entry: number | null;
+  mark_px: number | null;
+  prev_day_px: number | null;
+  funding: number | null;
+};
+
+export type EventRow = {
+  id: number;
+  ts: number;
+  address: string;
+  coin: string;
+  kind: string;
+  old_szi: number;
+  new_szi: number;
+  px: number;
+  ntl: number;
+  rank: number | null;
+  display_name: string | null;
+  source: string | null;
+};
+
+export type PositionRow = {
+  address: string;
+  coin: string;
+  szi: number;
+  entry_px: number;
+  position_value: number;
+  upnl: number;
+  roe: number;
+  leverage: number;
+  lev_type: string;
+  liq_px: number | null;
+  opened_at: number | null;
+  rank: number | null;
+  display_name: string | null;
+  source: string | null;
+  score: number | null;
+  mark_px: number | null;
+};
+
+export type TraderRow = {
+  address: string;
+  display_name: string | null;
+  account_value: number | null;
+  lb_account_value: number;
+  pnl_day: number; pnl_week: number; pnl_month: number; pnl_all: number;
+  roi_day: number; roi_week: number; roi_month: number; roi_all: number;
+  vlm_month: number;
+  score: number;
+  rank: number | null;
+  last_polled: number | null;
+  last_polled_xyz: number | null;
+  stock_account_value: number | null;
+  source: string;
+  open_positions: number;
+  stock_positions: number;
+  long_ntl: number;
+  short_ntl: number;
+};
+
+export type SnapshotRow = {
+  ts: number;
+  long_count: number;
+  short_count: number;
+  long_ntl: number;
+  short_ntl: number;
+  bias: number;
+  mark_px: number | null;
+};
+
+const all = <T>(sql: string, ...args: (string | number)[]) =>
+  getDb()!.prepare(sql).all(...args) as unknown as T[];
+const one = <T>(sql: string, ...args: (string | number)[]) =>
+  getDb()!.prepare(sql).get(...args) as unknown as T | undefined;
+
+export function getStatus(): Status {
+  if (!getDb()) return { ready: false, tracked: 0, lastCycleAt: null, lastCycleMs: null, leaderboardAt: null };
+  const meta = Object.fromEntries(
+    all<{ key: string; value: string }>("SELECT key, value FROM meta").map((r) => [r.key, Number(r.value)]),
+  );
+  const tracked = one<{ n: number }>("SELECT COUNT(*) n FROM traders WHERE active=1")?.n ?? 0;
+  return {
+    ready: Boolean(meta.last_cycle_at),
+    tracked,
+    lastCycleAt: meta.last_cycle_at ?? null,
+    lastCycleMs: meta.last_cycle_ms ?? null,
+    leaderboardAt: meta.leaderboard_at ?? null,
+  };
+}
+
+const TRADER_COLS = "t.rank, t.display_name, t.source";
+
+export type Market = "crypto" | "stocks";
+/** SQL condition selecting coins of one market; stock-dex coins are named "xyz:NVDA". */
+function marketSql(col: string, market: Market) {
+  return market === "stocks" ? `${col} LIKE 'xyz:%'` : `${col} NOT LIKE '%:%'`;
+}
+
+export function getOverview(market: Market = "crypto") {
+  const status = getStatus();
+  if (!getDb()) return { status, coins: [] as CoinRow[], events: [] as EventRow[] };
+
+  const coins = all<CoinRow>(`
+    SELECT p.coin,
+      SUM(p.szi > 0) long_count, SUM(p.szi < 0) short_count,
+      SUM(CASE WHEN p.szi > 0 THEN p.position_value ELSE 0 END) long_ntl,
+      SUM(CASE WHEN p.szi < 0 THEN p.position_value ELSE 0 END) short_ntl,
+      (SUM(CASE WHEN p.szi > 0 THEN t.score ELSE 0 END) - SUM(CASE WHEN p.szi < 0 THEN t.score ELSE 0 END))
+        / SUM(t.score) bias,
+      h.bias bias_1h,
+      SUM(p.leverage * p.position_value) / SUM(p.position_value) avg_lev,
+      SUM(CASE WHEN p.szi > 0 THEN p.szi * p.entry_px END) / SUM(CASE WHEN p.szi > 0 THEN p.szi END) long_entry,
+      SUM(CASE WHEN p.szi < 0 THEN p.szi * p.entry_px END) / SUM(CASE WHEN p.szi < 0 THEN p.szi END) short_entry,
+      pr.mark_px, pr.prev_day_px, pr.funding
+    FROM positions p
+    JOIN traders t ON t.address = p.address AND t.active = 1
+    LEFT JOIN prices pr ON pr.coin = p.coin
+    LEFT JOIN coin_snapshots h ON h.coin = p.coin
+      AND h.ts = (SELECT MAX(ts) FROM coin_snapshots WHERE ts <= ?)
+    WHERE ${marketSql("p.coin", market)}
+    GROUP BY p.coin
+    ORDER BY COUNT(*) DESC, SUM(p.position_value) DESC`, Date.now() - 3_600_000);
+
+  const events = getEvents({ market, limit: 60 });
+  return { status, coins, events };
+}
+
+export function getEvents(opts: { coin?: string; address?: string; market?: Market; limit: number }): EventRow[] {
+  const where: string[] = [];
+  if (opts.market) where.push(marketSql("e.coin", opts.market));
+  const args: (string | number)[] = [];
+  if (opts.coin) { where.push("e.coin = ?"); args.push(opts.coin); }
+  if (opts.address) { where.push("e.address = ?"); args.push(opts.address); }
+  return all<EventRow>(`
+    SELECT e.*, ${TRADER_COLS} FROM position_events e
+    LEFT JOIN traders t ON t.address = e.address
+    ${where.length ? "WHERE " + where.join(" AND ") : ""}
+    ORDER BY e.ts DESC, e.id DESC LIMIT ?`, ...args, opts.limit);
+}
+
+export function getCoin(coin: string) {
+  const status = getStatus();
+  if (!getDb()) return null;
+  const positions = all<PositionRow>(`
+    SELECT p.*, ${TRADER_COLS}, t.score, pr.mark_px FROM positions p
+    JOIN traders t ON t.address = p.address AND t.active = 1
+    LEFT JOIN prices pr ON pr.coin = p.coin
+    WHERE p.coin = ? ORDER BY p.position_value DESC`, coin);
+  const price = one<{ mark_px: number; prev_day_px: number; funding: number; open_interest: number }>(
+    "SELECT mark_px, prev_day_px, funding, open_interest FROM prices WHERE coin = ?", coin);
+  const history = all<SnapshotRow>(
+    "SELECT ts, long_count, short_count, long_ntl, short_ntl, bias, mark_px FROM coin_snapshots WHERE coin = ? AND ts >= ? ORDER BY ts",
+    coin, Date.now() - 24 * 3_600_000);
+  const events = getEvents({ coin, limit: 50 });
+  return { status, coin, price: price ?? null, positions, history, events };
+}
+
+export function getTraders() {
+  const status = getStatus();
+  if (!getDb()) return { status, traders: [] as TraderRow[] };
+  const traders = all<TraderRow>(`
+    SELECT t.*, COUNT(p.coin) open_positions, COALESCE(SUM(p.coin LIKE 'xyz:%'), 0) stock_positions,
+      COALESCE(SUM(CASE WHEN p.szi > 0 THEN p.position_value END), 0) long_ntl,
+      COALESCE(SUM(CASE WHEN p.szi < 0 THEN p.position_value END), 0) short_ntl
+    FROM traders t LEFT JOIN positions p ON p.address = t.address
+    WHERE t.active = 1 GROUP BY t.address ORDER BY t.rank IS NULL, t.rank, t.score DESC`);
+  return { status, traders };
+}
+
+export function getTrader(address: string) {
+  const status = getStatus();
+  if (!getDb()) return null;
+  const trader = one<TraderRow>(`
+    SELECT t.*, COUNT(p.coin) open_positions, COALESCE(SUM(p.coin LIKE 'xyz:%'), 0) stock_positions,
+      COALESCE(SUM(CASE WHEN p.szi > 0 THEN p.position_value END), 0) long_ntl,
+      COALESCE(SUM(CASE WHEN p.szi < 0 THEN p.position_value END), 0) short_ntl
+    FROM traders t LEFT JOIN positions p ON p.address = t.address
+    WHERE t.address = ? GROUP BY t.address`, address);
+  if (!trader) return null;
+  const positions = all<PositionRow>(`
+    SELECT p.*, ${TRADER_COLS}, t.score, pr.mark_px FROM positions p
+    JOIN traders t ON t.address = p.address
+    LEFT JOIN prices pr ON pr.coin = p.coin
+    WHERE p.address = ? ORDER BY p.position_value DESC`, address);
+  const events = getEvents({ address, limit: 50 });
+  return { status, trader, positions, events };
+}
+
+// ---------------------------------------------------------------- signals
+
+export type SignalRow = {
+  id: number;
+  source: string;
+  coin: string;
+  side: 1 | -1;
+  opened_at: number;
+  open_px: number;
+  open_bias: number;
+  open_traders: number;
+  open_agree: number;
+  peak_bias: number;
+  closed_at: number | null;
+  close_px: number | null;
+  close_reason: string | null;
+  ret_1h: number | null;
+  ret_4h: number | null;
+  ret_24h: number | null;
+  mark_px: number | null;
+};
+
+export type TrackRecord = {
+  market: string;
+  n: number;
+  n_1h: number; win_1h: number | null; avg_1h: number | null;
+  n_4h: number; win_4h: number | null; avg_4h: number | null;
+  n_24h: number; win_24h: number | null; avg_24h: number | null;
+};
+
+export type BacktestRun = {
+  id: string; batch: number; market: string;
+  enter: number; exit: number; min_traders: number;
+  window_start: number; window_end: number;
+  n: number;
+  win_1h: number | null; win_4h: number | null; win_24h: number | null;
+  avg_1h: number | null; avg_4h: number | null; avg_24h: number | null;
+  n_24h: number | null; base_up_24h: number | null;
+  mode: "absolute" | "relative";
+};
+
+const MARKET_CASE = "CASE WHEN s.coin LIKE 'xyz:%' THEN 'stocks' ELSE 'crypto' END";
+
+function trackRecord(sourceSql: string, ...args: string[]): TrackRecord[] {
+  return all<TrackRecord>(`
+    SELECT ${MARKET_CASE} market, COUNT(*) n,
+      COUNT(ret_1h) n_1h, AVG(ret_1h > 0) FILTER (WHERE ret_1h IS NOT NULL) win_1h, AVG(ret_1h) avg_1h,
+      COUNT(ret_4h) n_4h, AVG(ret_4h > 0) FILTER (WHERE ret_4h IS NOT NULL) win_4h, AVG(ret_4h) avg_4h,
+      COUNT(ret_24h) n_24h, AVG(ret_24h > 0) FILTER (WHERE ret_24h IS NOT NULL) win_24h, AVG(ret_24h) avg_24h
+    FROM signals s WHERE ${sourceSql} GROUP BY market ORDER BY market`, ...args);
+}
+
+export function getSignals(liveIds: { crypto: string; stocks: string }) {
+  const status = getStatus();
+  if (!getDb()) return null;
+  const cols = "s.*, pr.mark_px";
+  const open = all<SignalRow>(`SELECT ${cols} FROM signals s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.source = 'live' AND s.closed_at IS NULL ORDER BY s.opened_at DESC`);
+  const closed = all<SignalRow>(`SELECT ${cols} FROM signals s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.source = 'live' AND s.closed_at IS NOT NULL ORDER BY s.closed_at DESC LIMIT 100`);
+  const live = trackRecord("s.source = 'live'");
+  const runs = all<BacktestRun>("SELECT * FROM bt_runs ORDER BY market, mode, enter, min_traders");
+  const btSignals = all<SignalRow>(`SELECT ${cols} FROM signals s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.source IN (?, ?) ORDER BY s.opened_at DESC LIMIT 60`, liveIds.crypto, liveIds.stocks);
+  return { status, open, closed, live, runs, btSignals };
+}
