@@ -41,6 +41,11 @@ function usersDb(): DatabaseSync {
     );
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
   `);
+  const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("google_sub")) {
+    db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)");
+  }
   return db;
 }
 
@@ -55,6 +60,7 @@ export async function hashPassword(pw: string): Promise<string> {
 }
 
 async function checkPassword(pw: string, stored: string): Promise<boolean> {
+  if (!stored.startsWith("scrypt$")) return false; // Google-only account: no password set
   const [, salt, key] = stored.split("$");
   const expected = Buffer.from(key, "base64");
   const actual = await scryptAsync(pw, Buffer.from(salt, "base64"), expected.length);
@@ -107,8 +113,31 @@ function getUserById(id: number): User | null {
 export async function verifyLogin(login: string, password: string): Promise<User | null> {
   const row = usersDb().prepare("SELECT id, pass_hash FROM users WHERE username = ? OR email = ?")
     .get(login.trim(), login.trim().toLowerCase()) as { id: number; pass_hash: string } | undefined;
-  if (!row) { await checkPassword(password, await DUMMY); return null; }
+  if (!row || !row.pass_hash.startsWith("scrypt$")) { await checkPassword(password, await DUMMY); return null; }
   return (await checkPassword(password, row.pass_hash)) ? getUserById(row.id) : null;
+}
+
+/**
+ * Sign in with a Google identity. Order: the account already linked to this Google user, else an
+ * account with the same (Google-verified) email gets linked, else a new account is created.
+ */
+export function userFromGoogle(g: { sub: string; email: string; name?: string }): User {
+  const d = usersDb();
+  const linked = d.prepare("SELECT id FROM users WHERE google_sub=?").get(g.sub) as { id: number } | undefined;
+  if (linked) return getUserById(linked.id)!;
+  const byEmail = d.prepare("SELECT id FROM users WHERE email=?").get(g.email.toLowerCase()) as { id: number } | undefined;
+  if (byEmail) {
+    d.prepare("UPDATE users SET google_sub=? WHERE id=?").run(g.sub, byEmail.id);
+    return getUserById(byEmail.id)!;
+  }
+  // Username from the email's local part, made unique with a number if needed.
+  const base = (g.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 16) || "trader").padEnd(3, "_");
+  let username = base;
+  for (let i = 2; d.prepare("SELECT 1 FROM users WHERE username=?").get(username); i++) username = `${base}${i}`.slice(0, 20);
+  const now = Date.now();
+  const r = d.prepare(`INSERT INTO users(username, email, pass_hash, created_at, trial_ends_at, terms_accepted_at, google_sub)
+    VALUES(?,?,?,?,?,?,?)`).run(username, g.email.toLowerCase(), "", now, now + TRIAL_DAYS * DAY, now, g.sub);
+  return getUserById(Number(r.lastInsertRowid))!;
 }
 
 const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");

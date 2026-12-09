@@ -42,6 +42,10 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
+          <GoogleButton mode={mode} />
+          <div className="my-5 flex items-center gap-3 text-xs text-muted">
+            <span className="h-px flex-1 bg-line" />or with {mode === "signup" ? "email" : "username or email"}<span className="h-px flex-1 bg-line" />
+          </div>
           {mode === "signup" ? <SignupForm /> : <SigninForm onSignup={() => setMode("signup")} />}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
@@ -50,6 +54,43 @@ export default function LoginPage() {
         </div>
       </div>
       <PhonePanel />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Google
+
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_not_configured: "Google sign-in isn't set up on this server yet. Use email for now.",
+  google_cancelled: "Google sign-in was cancelled.",
+  google_unverified: "Your Google account's email isn't verified.",
+  google_failed: "Google sign-in didn't work. Please try again.",
+};
+const noop = () => () => {};
+const useQueryError = () => useSyncExternalStore(noop, () => new URLSearchParams(location.search).get("error"), () => null);
+
+function GoogleButton({ mode }: { mode: Mode }) {
+  const err = useQueryError();
+  return (
+    <div className="mt-6">
+      {/* A plain link: the server sends the browser on to Google. */}
+      <a href="/api/auth/google"
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-white py-3 text-[15px] font-semibold shadow-sm transition hover:bg-surface-2">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
+          <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+          <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+          <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+          <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+        </svg>
+        {mode === "signup" ? "Sign up with Google" : "Continue with Google"}
+      </a>
+      {mode === "signup" && (
+        <p className="mt-2 text-center text-xs text-muted">
+          By continuing with Google you agree to the <Link href="/terms" target="_blank" className="text-brand hover:underline">Terms</Link> and{" "}
+          <Link href="/terms#privacy" target="_blank" className="text-brand hover:underline">Privacy Policy</Link>.
+        </p>
+      )}
+      {err && GOOGLE_ERRORS[err] && <p role="alert" className="mt-3 rounded-lg bg-[#fdecec] px-3 py-2 text-sm text-[#b42318]">{GOOGLE_ERRORS[err]}</p>}
     </div>
   );
 }
@@ -74,7 +115,7 @@ function SigninForm({ onSignup }: { onSignup: () => void }) {
     if (r.ok) router.push("/app/signals"); else setError(r.json.error ?? "Something went wrong");
   };
   return (
-    <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Username or email"><input name="login" autoComplete="username" required placeholder="you@example.com" className="input" /></Field>
       <Field label="Password"><PasswordInput name="password" autoComplete="current-password" placeholder="Your password" /></Field>
       {error && <p role="alert" className="rounded-lg bg-[#fdecec] px-3 py-2 text-sm text-[#b42318]">{error}</p>}
@@ -104,7 +145,7 @@ function SignupForm() {
     else setError(r.json.error ?? "Something went wrong");
   };
   return (
-    <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Username" error={errors.username}>
         <input name="username" autoComplete="username" placeholder="choose_a_username" maxLength={20} className="input" aria-invalid={!!errors.username} />
       </Field>

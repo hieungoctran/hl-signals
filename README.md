@@ -57,3 +57,15 @@ Nhãn: |x| ≥ 60 "Strong", ≥ 30 "Leaning", còn lại "Mixed"; dưới 3 trad
 ## Tài khoản
 
 Trang `/login` (đăng nhập) và `/login#signup` (tạo tài khoản). Tài khoản lưu ở `data/users.db` (tách khỏi dữ liệu thị trường); mật khẩu băm bằng scrypt, đăng nhập giữ bằng cookie httpOnly 30 ngày. Mỗi tài khoản mới có 14 ngày dùng thử (chưa khoá tính năng). Trang `/terms` hiện là **bản nháp** — cần thay bằng văn bản pháp lý thật trước khi ra mắt.
+
+### Đăng nhập bằng Google
+
+Tạo OAuth client (Web application) trong Google Cloud console, thêm Authorized redirect URI `http://localhost:3210/api/auth/google/callback` (và domain thật sau này), rồi chép `.env.example` thành `.env.local` và điền `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Khởi động lại `npm run dev`. Tài khoản Google có email trùng với tài khoản email/mật khẩu sẵn có sẽ được gộp làm một.
+
+## Deploy (Railway)
+
+`npm start` chạy `scripts/serve.mjs`: web và worker chạy chung một container (vì dùng chung file SQLite), worker tự khởi động lại nếu bị dừng.
+
+- **Volume:** gắn một Volume vào service, mount path `/app/data`. Không có volume thì mỗi lần deploy là mất hết dữ liệu và tài khoản.
+- **Node:** cần Node 24+ (đặt trong `engines`).
+- **Google:** thêm biến `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` trong Variables, và redirect URI `https://<domain>/api/auth/google/callback` trên Google Cloud.
