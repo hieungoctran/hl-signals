@@ -54,7 +54,7 @@ export default function SignalsPage() {
         </div>
         <div className="flex items-center gap-3">
           <Pills value={market} onChange={setMarket} options={[{ id: "crypto", label: "Crypto" }, { id: "stocks", label: "US Stocks" }]} />
-          <span className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs text-muted">
+          <span className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-muted">
             <LiveDot at={data.status.lastCycleAt} now={now} />
           </span>
         </div>
@@ -95,7 +95,7 @@ export default function SignalsPage() {
         right={liveRun && <span className="text-xs text-muted">run {ago(liveRun.batch, now)}</span>}>
         {runs.length ? (
           <>
-            <div className="border-b border-line bg-[#fff8eb] px-5 py-3 text-xs text-[#7a4b00]">
+            <div className="border-b border-line bg-warn-bg px-5 py-3 text-xs text-warn-fg">
               <b>Optimistic by design.</b> Positions are rebuilt from fills of today&apos;s top traders — wallets picked because they did well
               recently. Use it to compare settings, not as a promise. The live track record above is the honest number.
               <br />“Absolute” = consensus vs zero. “VS market” = a coin&apos;s consensus minus the average across all {nouns}, so a
@@ -124,7 +124,7 @@ export default function SignalsPage() {
                     return (
                       <tr key={r.id} className={`border-b border-line/70 last:border-0 ${current ? "bg-brand-soft" : ""}`}>
                         <td className="px-3 py-2.5 whitespace-nowrap">
-                          <span className={`mr-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${r.mode === "relative" ? "bg-[#efeafd] text-[#5b3fd1]" : "bg-surface-2 text-muted"}`}>
+                          <span className={`mr-2 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${r.mode === "relative" ? "bg-violet-bg text-violet-fg" : "bg-surface-2 text-muted"}`}>
                             {r.mode === "relative" ? "VS MARKET" : "ABSOLUTE"}
                           </span>
                           Consensus ≥ {r.enter * 100}, ≥ {r.min_traders} traders

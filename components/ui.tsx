@@ -54,7 +54,7 @@ export function Select({ label, value, onChange, options }: {
     <label className="flex items-center gap-1.5 text-xs font-medium text-muted">
       {label}
       <select value={value} onChange={(e) => onChange(e.target.value)}
-        className="h-9 rounded-full border border-line bg-white px-3 text-sm text-fg outline-none focus:border-fg/40">
+        className="h-9 rounded-full border border-line bg-surface px-3 text-sm text-fg outline-none focus:border-fg/40">
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
     </label>
@@ -70,7 +70,7 @@ export function Pills<T extends string>({ value, onChange, options }: {
       {options.map((o) => (
         <button key={o.id} onClick={() => onChange(o.id)}
           className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-            value === o.id ? "bg-white text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+            value === o.id ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
           {o.label}
         </button>
       ))}

@@ -32,7 +32,7 @@ export function CoinName({ coin, size = "sm", className = "" }: { coin: string; 
   return (
     <span className={`inline-flex items-center gap-1.5 align-middle ${size === "lg" || size === "xl" ? "gap-2.5" : ""} ${className}`}>
       <CoinLogo coin={coin} size={size} />
-      <span style={{ color: coinColor(coin) }}>{ticker(coin)}</span>
+      <span className="coin-ink" style={{ "--coin": coinColor(coin) } as React.CSSProperties}>{ticker(coin)}</span>
     </span>
   );
 }

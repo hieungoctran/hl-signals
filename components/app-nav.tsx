@@ -19,7 +19,7 @@ export function AppNav() {
         return (
           <Link key={l.href} href={l.href}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              active ? "bg-white text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+              active ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
             {l.label}
           </Link>
         );

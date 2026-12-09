@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { Logo } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { CoinLogo } from "@/components/coin";
 import { useLive } from "@/components/live";
 import { pickSignals } from "@/components/signal-card";
@@ -25,7 +26,10 @@ export default function LoginPage() {
       <div className="flex flex-col px-6 py-6 sm:px-12">
         <div className="flex items-center justify-between">
           <Logo />
-          <Link href="/" className="text-sm text-muted hover:text-fg">← Back to site</Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link href="/" className="text-sm text-muted hover:text-fg">← Back to site</Link>
+          </div>
         </div>
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-10">
           <h1 className="text-[34px] font-extrabold leading-tight tracking-tight">
@@ -37,7 +41,7 @@ export default function LoginPage() {
           <div role="tablist" className="mt-6 grid grid-cols-2 rounded-full border border-line bg-surface-2 p-1 text-sm font-semibold">
             {(["signin", "signup"] as const).map((m) => (
               <button key={m} role="tab" type="button" aria-selected={mode === m} onClick={() => setMode(m)}
-                className={`rounded-full py-2 transition ${mode === m ? "bg-white text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+                className={`rounded-full py-2 transition ${mode === m ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
                 {m === "signin" ? "Sign in" : "Create account"}
               </button>
             ))}
@@ -75,7 +79,7 @@ function GoogleButton({ mode }: { mode: Mode }) {
     <div className="mt-6">
       {/* A plain link: the server sends the browser on to Google. */}
       <a href="/api/auth/google"
-        className="flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-white py-3 text-[15px] font-semibold shadow-sm transition hover:bg-surface-2">
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface py-3 text-[15px] font-semibold shadow-sm transition hover:bg-surface-2">
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
           <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
@@ -90,7 +94,7 @@ function GoogleButton({ mode }: { mode: Mode }) {
           <Link href="/terms#privacy" target="_blank" className="text-brand hover:underline">Privacy Policy</Link>.
         </p>
       )}
-      {err && GOOGLE_ERRORS[err] && <p role="alert" className="mt-3 rounded-lg bg-[#fdecec] px-3 py-2 text-sm text-[#b42318]">{GOOGLE_ERRORS[err]}</p>}
+      {err && GOOGLE_ERRORS[err] && <p role="alert" className="mt-3 rounded-lg bg-error-bg px-3 py-2 text-sm text-error-fg">{GOOGLE_ERRORS[err]}</p>}
     </div>
   );
 }
@@ -118,7 +122,7 @@ function SigninForm({ onSignup }: { onSignup: () => void }) {
     <form onSubmit={submit} className="space-y-4" noValidate>
       <Field label="Username or email"><input name="login" autoComplete="username" required placeholder="you@example.com" className="input" /></Field>
       <Field label="Password"><PasswordInput name="password" autoComplete="current-password" placeholder="Your password" /></Field>
-      {error && <p role="alert" className="rounded-lg bg-[#fdecec] px-3 py-2 text-sm text-[#b42318]">{error}</p>}
+      {error && <p role="alert" className="rounded-lg bg-error-bg px-3 py-2 text-sm text-error-fg">{error}</p>}
       <button disabled={busy} className="btn btn-brand w-full justify-center py-3 disabled:opacity-60">{busy ? "Signing in…" : "Sign in"}</button>
       <p className="text-center text-sm text-muted">New here? <button type="button" onClick={onSignup} className="font-semibold text-brand hover:underline">Create an account</button></p>
     </form>
@@ -170,7 +174,7 @@ function SignupForm() {
         </label>
         {errors.terms && <p className="mt-1 text-xs text-short">{errors.terms}</p>}
       </div>
-      {error && <p role="alert" className="rounded-lg bg-[#fdecec] px-3 py-2 text-sm text-[#b42318]">{error}</p>}
+      {error && <p role="alert" className="rounded-lg bg-error-bg px-3 py-2 text-sm text-error-fg">{error}</p>}
       <button disabled={busy} className="btn btn-brand w-full justify-center py-3 disabled:opacity-60">{busy ? "Creating account…" : "Create account"}</button>
     </form>
   );
@@ -234,8 +238,8 @@ function PhonePanel() {
   const d = now ? new Date(now) : null;
 
   return (
-    <div className="relative hidden flex-col items-center justify-center overflow-hidden bg-[linear-gradient(160deg,#eef8f2_0%,#e3f3ea_45%,#e9f1f6_100%)] px-10 py-12 lg:flex">
-      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-[#bfe8cf] opacity-50 blur-3xl" />
+    <div className="relative hidden flex-col items-center justify-center overflow-hidden bg-[linear-gradient(160deg,#eef8f2_0%,#e3f3ea_45%,#e9f1f6_100%)] dark:bg-[linear-gradient(160deg,#0f1f18_0%,#0c1a15_45%,#0e161c_100%)] px-10 py-12 lg:flex">
+      <div className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full bg-[#bfe8cf] opacity-50 dark:bg-[#14532d] blur-3xl" />
       <div className="relative w-[300px] rounded-[48px] border-[10px] border-[#0b1510] bg-[linear-gradient(180deg,#123d2c_0%,#0d2a22_55%,#0b1d1a_100%)] px-4 pb-10 pt-4 shadow-[0_30px_80px_-20px_rgba(11,21,16,0.45)]">
         <div className="mx-auto h-6 w-24 rounded-full bg-black" />
         <div className="mt-6 text-center text-white">
@@ -252,7 +256,7 @@ function PhonePanel() {
             const n = c.long_count + c.short_count;
             const long = c.bias >= 0;
             return (
-              <div key={c.coin} className="rounded-2xl bg-white/85 px-3 py-2.5 shadow-sm backdrop-blur">
+              <div key={c.coin} className="rounded-2xl bg-surface/85 px-3 py-2.5 shadow-sm backdrop-blur">
                 <div className="flex items-center justify-between text-[10px] font-semibold tracking-wide text-muted">
                   <span className="flex items-center gap-1.5"><CoinLogo coin={c.coin} size="xs" /> OTTERSPEED</span><span>now</span>
                 </div>

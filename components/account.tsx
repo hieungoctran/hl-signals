@@ -82,11 +82,11 @@ export function AccountMenu() {
         </span>
       )}
       <button onClick={() => setOpen(!open)} aria-expanded={open}
-        className="flex size-9 items-center justify-center rounded-full bg-ink text-sm font-bold uppercase text-white">
+        className="flex size-9 items-center justify-center rounded-full bg-ink text-sm font-bold uppercase text-ink-fg">
         {me.username.slice(0, 1)}
       </button>
       {open && (
-        <div className="absolute right-0 top-11 w-56 rounded-xl border border-line bg-white p-1.5 shadow-lg">
+        <div className="absolute right-0 top-11 w-56 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
           <div className="px-3 py-2">
             <div className="font-semibold">{me.username}</div>
             <div className="truncate text-xs text-muted">{me.email}</div>

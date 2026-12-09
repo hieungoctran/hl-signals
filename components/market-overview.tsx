@@ -69,7 +69,7 @@ export function MarketOverview({ market }: { market: Market }) {
           <h1 className="text-3xl font-extrabold tracking-tight">{copy.title}</h1>
           <p className="mt-1 text-muted">{copy.sub}</p>
         </div>
-        <div className="flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-xs text-muted">
+        <div className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-muted">
           <LiveDot at={data.status.lastCycleAt} now={now} />
           <span>· updated {ago(data.status.lastCycleAt, now)}</span>
         </div>
@@ -108,7 +108,7 @@ export function MarketOverview({ market }: { market: Market }) {
             <h2 className="mr-auto text-sm font-semibold">All {copy.unit} <span className="text-muted font-normal">· {coins.length}</span></h2>
             <input
               value={q} onChange={(e) => setQ(e.target.value)} placeholder={market === "stocks" ? "Search ticker" : "Search coin"}
-              className="h-9 w-36 rounded-full border border-line bg-white px-3.5 text-sm outline-none focus:border-fg/40"
+              className="h-9 w-36 rounded-full border border-line bg-surface px-3.5 text-sm outline-none focus:border-fg/40"
             />
             <Select label="Sort" value={sort} onChange={(v) => setSort(v as SortKey)}
               options={[["traders", "Most traders"], ["notional", "Most $ in"], ["bias", "Strongest consensus"]]} />

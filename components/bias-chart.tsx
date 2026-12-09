@@ -140,12 +140,12 @@ export function BiasChart({ history }: { history: SnapshotRow[] }) {
           {h && hover !== null && (
             <g pointerEvents="none">
               <line x1={x(hover)} x2={x(hover)} y1={PRICE.t} y2={BARS.t + BARS.h} stroke="var(--text-2)" strokeDasharray="3 3" />
-              {h.px !== null && <circle cx={x(hover)} cy={yP(h.px)} r="4" fill="var(--text)" stroke="#fff" strokeWidth="2" />}
+              {h.px !== null && <circle cx={x(hover)} cy={yP(h.px)} r="4" fill="var(--text)" stroke="var(--surface)" strokeWidth="2" />}
             </g>
           )}
         </svg>
         {h && hover !== null && (
-          <div className="pointer-events-none absolute top-10 rounded-lg border border-line bg-white px-3 py-2 text-xs shadow-lg"
+          <div className="pointer-events-none absolute top-10 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg"
             style={{ left: `${Math.min(72, Math.max(8, (x(hover) / W) * 100))}%` }}>
             <div className="text-muted">{fmtT(h.ts)}</div>
             <div className={`num font-semibold ${h.bias >= 0 ? "text-long" : "text-short"}`}>

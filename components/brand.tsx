@@ -10,7 +10,7 @@ export function TelegramContact({ compact = false }: { compact?: boolean }) {
       target="_blank"
       rel="noopener noreferrer"
       className={`inline-flex items-center gap-2 rounded-full font-semibold text-ink transition hover:text-[#229ED9] ${
-        compact ? "" : "border border-line bg-white px-3.5 py-1.5 hover:border-[#229ED9]"
+        compact ? "" : "border border-line bg-surface px-3.5 py-1.5 hover:border-[#229ED9]"
       }`}
       aria-label="Contact me on Telegram (@HIEUTN97)"
     >
@@ -30,7 +30,7 @@ export function Logo({ href = "/", size = "md" }: { href?: string; size?: "md" |
     <Link href={href} className="flex items-center gap-2" aria-label="OtterSpeed home">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static brand image */}
       <img src="/brand/otter-icon.png" alt="" width={px} height={px} style={{ width: px, height: px }} className="-my-1" />
-      <span className={`font-extrabold tracking-tight text-[#4a2616] ${size === "lg" ? "text-2xl" : "text-[19px]"}`}>
+      <span className={`font-extrabold tracking-tight text-logo-brown ${size === "lg" ? "text-2xl" : "text-[19px]"}`}>
         Otter<span className="text-brand">Speed</span>
       </span>
     </Link>

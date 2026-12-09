@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Night mode: a "dark" class on <html>, set before paint by the script in app/layout.tsx. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
   --bg: #ffffff;
@@ -16,6 +19,44 @@
   --brand: #16a34a;
   --brand-soft: #ecf7f0;
   --ink: #0b1510;
+  --ink-fg: #ffffff;
+  /* small status tints */
+  --warn-bg: #fff8eb;
+  --warn-fg: #7a4b00;
+  --error-bg: #fdecec;
+  --error-fg: #b42318;
+  --violet-bg: #efeafd;
+  --violet-fg: #5b3fd1;
+  --logo-brown: #4a2616;
+  --placeholder: #a3ada8;
+  --card-shadow: 0 1px 2px rgb(11 21 16 / 0.04), 0 8px 24px rgb(11 21 16 / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0a100e;
+  --surface: #121a17;
+  --surface-2: #0d1412;
+  --border: #233029;
+  --text: #e6eeea;
+  --text-2: #90a199;
+  /* brighter pair for a dark background */
+  --long: #2dd4bf;
+  --short: #f8696d;
+  --neutral: #2a3631;
+  --brand: #22c55e;
+  --brand-soft: #12301f;
+  --ink: #e6eeea;
+  --ink-fg: #0b1510;
+  --warn-bg: #2b2210;
+  --warn-fg: #f5c26b;
+  --error-bg: #3a1618;
+  --error-fg: #ff9a9a;
+  --violet-bg: #251d45;
+  --violet-fg: #b9a7ff;
+  --logo-brown: #e2b48c;
+  --placeholder: #5f6f68;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
 }
 
 @theme inline {
@@ -31,9 +72,17 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-ink: var(--ink);
+  --color-ink-fg: var(--ink-fg);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-fg: var(--warn-fg);
+  --color-error-bg: var(--error-bg);
+  --color-error-fg: var(--error-fg);
+  --color-violet-bg: var(--violet-bg);
+  --color-violet-fg: var(--violet-fg);
+  --color-logo-brown: var(--logo-brown);
   --font-sans: var(--font-jakarta);
   --font-mono: var(--font-geist-mono);
-  --shadow-card: 0 1px 2px rgb(11 21 16 / 0.04), 0 8px 24px rgb(11 21 16 / 0.06);
+  --shadow-card: var(--card-shadow);
 }
 
 body {
@@ -52,7 +101,7 @@ body {
   border-radius: 1rem;
   border: 1px solid var(--border);
   background: var(--surface);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--card-shadow);
 }
 .btn {
   display: inline-flex;
@@ -68,8 +117,8 @@ body {
 }
 .btn:hover { transform: translateY(-1px); }
 .btn-brand { background: var(--brand); color: #fff; box-shadow: 0 6px 16px rgb(22 163 74 / 0.25); }
-.btn-ink { background: var(--ink); color: #fff; }
-.btn-ghost { border: 1px solid var(--border); background: #fff; color: var(--text); }
+.btn-ink { background: var(--ink); color: var(--ink-fg); }
+.btn-ghost { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .btn-sm { height: 2.25rem; padding: 0 1rem; font-size: 0.875rem; }
 
 details > summary { list-style: none; cursor: pointer; }
@@ -100,13 +149,17 @@ details[open] .faq-icon { transform: rotate(45deg); }
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   padding: 11px 14px;
   font-size: 15px;
   color: var(--text);
   outline: none;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.input::placeholder { color: #a3ada8; }
+.input::placeholder { color: var(--placeholder); }
 .input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
 .input[aria-invalid="true"] { border-color: var(--short); }
+
+/* Coin tickers wear their logo colour (darkened for white); lift it on a dark background. */
+.coin-ink { color: var(--coin); }
+.dark .coin-ink { color: color-mix(in oklab, var(--coin) 55%, white); }

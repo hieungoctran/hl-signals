@@ -1,6 +1,7 @@
 import { AppLink, LandingAccount } from "@/components/account";
 import { Suspense } from "react";
 import { Logo, TelegramContact } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { HeroVisual, LiveBadge, LiveSignals } from "@/components/landing-live";
 
 const FAQ: [string, string][] = [
@@ -20,8 +21,8 @@ const FAQ: [string, string][] = [
 
 export default function Landing() {
   return (
-    <div className="flex flex-1 flex-col bg-white">
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-white/85 backdrop-blur">
+    <div className="flex flex-1 flex-col bg-surface">
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-surface/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-8 px-5">
           <Logo />
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted md:flex">
@@ -30,6 +31,7 @@ export default function Landing() {
             <a href="#faq" className="hover:text-fg">FAQ</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
             <LandingAccount />
           </div>
         </div>
@@ -147,7 +149,7 @@ export default function Landing() {
 
       {/* CTA */}
       <section className="mx-auto w-full max-w-6xl px-5 pb-20">
-        <div className="relative overflow-hidden rounded-[2rem] bg-ink px-8 py-14 text-white sm:px-14">
+        <div className="relative overflow-hidden rounded-[2rem] bg-[#0b1510] px-8 py-14 text-white ring-1 ring-line sm:px-14">
           <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-brand/40 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 left-10 h-72 w-72 rounded-full bg-long/30 blur-3xl" />
           <div className="relative max-w-xl">

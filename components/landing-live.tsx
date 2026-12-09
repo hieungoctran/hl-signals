@@ -18,7 +18,7 @@ const VERB: Record<string, string> = {
 export function LiveBadge() {
   const { data } = useLive<Overview>("/api/overview?market=crypto", 30_000);
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-sm font-medium shadow-sm">
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm font-medium shadow-sm">
       <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
       Live · following {data ? data.status.tracked : "200+"} top Hyperliquid wallets
     </span>
@@ -34,7 +34,7 @@ export function HeroVisual() {
 
   return (
     <div className="relative mx-auto w-full max-w-md py-20">
-      <div className="absolute inset-x-0 inset-y-8 -z-10 rounded-[2.5rem] bg-gradient-to-br from-brand-soft via-white to-long/10" />
+      <div className="absolute inset-x-0 inset-y-8 -z-10 rounded-[2.5rem] bg-gradient-to-br from-brand-soft via-surface to-long/10" />
       <div className="rotate-[-1deg] px-4">
         {top ? <SignalCard c={top} /> : <div className="card h-56 animate-pulse" />}
       </div>
