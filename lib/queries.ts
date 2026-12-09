@@ -282,7 +282,7 @@ export type SetupRow = {
   stop: number | null; target: number | null; rr: number | null; crowd_entry: number | null; crowd: number | null;
   underwater: number | null; adders: number | null; cutters: number | null; closed_at: number | null;
   exit_px: number | null; outcome: string | null; ret: number | null; ret_1h: number | null; ret_4h: number | null;
-  ret_24h: number | null; hi: number | null; lo: number | null; mark_px: number | null;
+  ret_24h: number | null; hi: number | null; lo: number | null; mark_px: number | null; prev_day_px: number | null;
 };
 export type SetupStats = {
   params_id: string; watched: number; entries: number; closed: number; target: number; stop: number;
@@ -293,7 +293,7 @@ export function getSetups() {
   if (!getDb()) return null;
   const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'setups'");
   if (!has?.n) return { status: getStatus(), open: [], watching: [], history: [], stats: [] };
-  const cols = "s.*, pr.mark_px";
+  const cols = "s.*, pr.mark_px, pr.prev_day_px";
   const open = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
     WHERE s.state = 'entry' ORDER BY s.entry_at DESC`);
   const watching = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
