@@ -68,7 +68,7 @@ export default function CoinPage() {
         <SplitBar long={longs.length} short={shorts.length} />
       </section>
 
-      <section className="card"><BiasChart history={data.history} /></section>
+      <section className="card"><BiasChart history={data.history} ticker={name} /></section>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <section className="card overflow-hidden">
