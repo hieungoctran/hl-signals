@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-type Me = { username: string; email: string; trialEndsAt: number } | null;
+type Me = { username: string; email: string; trialEndsAt: number; isAdmin?: boolean } | null;
 
 // One request per page load, shared by every button that needs to know.
 let mePromise: Promise<Me> | null = null;

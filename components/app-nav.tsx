@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useMe } from "@/components/account";
 
 const LINKS = [
   { href: "/app/signals", label: "Signals", match: (p: string) => p.startsWith("/app/signals") },
@@ -10,11 +11,17 @@ const LINKS = [
 ];
 
 /** Pill-style section switcher for the app header. */
+const ADMIN_LINKS = [
+  { href: "/app/alerts", label: "Alerts", match: (p: string) => p.startsWith("/app/alerts") },
+];
+
 export function AppNav() {
   const path = usePathname();
+  const { me } = useMe();
+  const links = me?.isAdmin ? [...LINKS, ...ADMIN_LINKS] : LINKS;
   return (
     <nav className="flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1">
-      {LINKS.map((l) => {
+      {links.map((l) => {
         const active = l.match(path);
         return (
           <Link key={l.href} href={l.href}

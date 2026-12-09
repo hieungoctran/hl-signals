@@ -4,6 +4,7 @@ import { AppNav } from "@/components/app-nav";
 import { AccountMenu } from "@/components/account";
 import { AuthGate } from "@/components/auth-gate";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SetupAlertsWatcher } from "@/components/setup-alerts";
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
@@ -13,6 +14,7 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
           <Logo href="/" />
           <Suspense><AppNav /></Suspense>
           <div className="ml-auto flex items-center gap-2"><ThemeToggle /><AccountMenu /></div>
+          <SetupAlertsWatcher />
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8">

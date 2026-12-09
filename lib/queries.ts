@@ -273,3 +273,37 @@ export function getSignals(liveIds: { crypto: string; stocks: string }) {
     WHERE s.source IN (?, ?) ORDER BY s.opened_at DESC LIMIT 60`, liveIds.crypto, liveIds.stocks);
   return { status, open, closed, live, runs, btSignals };
 }
+
+// ---------------------------------------------------------------- defended-dip setups (admin only)
+
+export type SetupRow = {
+  id: number; params_id: string; coin: string; side: 1 | -1; state: "watching" | "entry" | "closed";
+  watch_at: number; entry_at: number | null; entry: number | null; entry_lo: number | null; entry_hi: number | null;
+  stop: number | null; target: number | null; rr: number | null; crowd_entry: number | null; crowd: number | null;
+  underwater: number | null; adders: number | null; cutters: number | null; closed_at: number | null;
+  exit_px: number | null; outcome: string | null; ret: number | null; ret_1h: number | null; ret_4h: number | null;
+  ret_24h: number | null; mark_px: number | null;
+};
+export type SetupStats = {
+  params_id: string; watched: number; entries: number; closed: number; target: number; stop: number;
+  wins: number; avg_ret: number | null; n24: number; w24: number; avg24: number | null;
+};
+
+export function getSetups() {
+  if (!getDb()) return null;
+  const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'setups'");
+  if (!has?.n) return { status: getStatus(), open: [], watching: [], closed: [], stats: [] };
+  const cols = "s.*, pr.mark_px";
+  const open = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.state = 'entry' ORDER BY s.entry_at DESC`);
+  const watching = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.state = 'watching' ORDER BY s.watch_at DESC`);
+  const closed = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.state = 'closed' AND s.entry_at IS NOT NULL ORDER BY s.closed_at DESC LIMIT 100`);
+  const stats = all<SetupStats>(`SELECT params_id, COUNT(*) watched, SUM(entry_at IS NOT NULL) entries,
+      SUM(outcome IN ('hit_target','hit_stop','expired')) closed, SUM(outcome = 'hit_target') target,
+      SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
+      SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
+    FROM setups GROUP BY params_id ORDER BY params_id`);
+  return { status: getStatus(), open, watching, closed, stats };
+}

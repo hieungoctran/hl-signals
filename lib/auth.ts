@@ -162,6 +162,13 @@ export async function endSession() {
   store.delete(SESSION_COOKIE);
 }
 
+/** Admins are listed in ADMIN_USERS (comma-separated usernames or emails, case-insensitive). */
+export function isAdmin(u: Pick<User, "username" | "email"> | null): boolean {
+  if (!u) return false;
+  const list = (process.env.ADMIN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return list.includes(u.username.toLowerCase()) || list.includes(u.email.toLowerCase());
+}
+
 export async function currentUser(): Promise<User | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
