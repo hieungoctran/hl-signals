@@ -159,7 +159,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
   // A coin waiting for its dip is taken too, and a dropped wait (no dip, or the traders already in profit) blocks it 12h.
   for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE params_id IN (${ids.map(() => "?").join(",")})
-      AND ((entry_at >= ? AND (outcome IS NULL OR outcome != 'basket_tp')) OR state = 'watching' OR (state = 'dropped' AND closed_at >= ?))`)
+      AND ((entry_at >= ? AND (outcome IS NULL OR outcome != 'basket_tp')) OR state = 'watching' OR (state = 'dropped' AND outcome != 'dip_off' AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
