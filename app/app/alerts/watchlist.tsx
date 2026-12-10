@@ -65,19 +65,18 @@ export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRo
     })
     .slice(0, 8);
 
-  const pick = (coin: string) => {
-    onAdd(coin);
-    setMsg(`${ticker(coin)} added to your watchlist`);
-    setQ(""); setOpen(false); setActive(0);
+  // Choosing a suggestion only fills the box; + Watch (or Enter with the list closed) adds it.
+  const choose = (coin: string) => {
+    setQ(ticker(coin)); setOpen(false); setActive(0); setMsg("");
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (open && matches[active]) return pick(matches[active].coin);
+    if (open && matches.length && want !== ticker(matches[active]?.coin ?? "").toUpperCase()) return choose(matches[active].coin);
     if (!want) return;
     const exact = [...coins.keys()].find((c) => ticker(c).toUpperCase() === want || c.toUpperCase() === want);
     if (exact && watched.includes(exact)) setMsg(`${want} is already on your watchlist`);
-    else if (exact) pick(exact);
+    else if (exact) { onAdd(exact); setQ(""); setOpen(false); setMsg(""); }
     else setMsg(`No top trader holds ${want} right now`);
   };
 
@@ -87,7 +86,6 @@ export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRo
     else if (e.key === "Escape") setOpen(false);
   };
 
-  const error = msg.startsWith("No ") || msg.includes("already");
   return (
     <form onSubmit={submit} className="flex flex-col items-center gap-1">
       <div className="flex items-center gap-2">
@@ -109,7 +107,7 @@ export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRo
               className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface p-1 text-left shadow-lg">
               {matches.map((c, i) => (
                 <li key={c.coin} role="option" aria-selected={i === active}
-                  onMouseDown={(e) => { e.preventDefault(); pick(c.coin); }}
+                  onMouseDown={(e) => { e.preventDefault(); choose(c.coin); }}
                   onMouseEnter={() => setActive(i)}
                   className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ${i === active ? "bg-surface-2" : ""}`}>
                   <CoinName coin={c.coin} />
@@ -122,7 +120,7 @@ export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRo
         </div>
         <button type="submit" className="btn-ink rounded-xl px-4 py-2.5 text-sm font-semibold">+ Watch</button>
       </div>
-      {msg && <span className={`text-xs ${error ? "text-short" : "text-long"}`}>{msg}</span>}
+      {msg && <span className="text-xs text-short">{msg}</span>}
     </form>
   );
 }
