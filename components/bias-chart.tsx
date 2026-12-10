@@ -50,7 +50,8 @@ function story(first: Bucket, last: Bucket, ticker: string): string | null {
   return `${ticker} barely moved (${movePct}) — ${trend}.`;
 }
 
-export function BiasChart({ history, ticker = "Price" }: { history: SnapshotRow[]; ticker?: string }) {
+/** `action` sits at the top right, level with the headline (e.g. a 24h / 7 days switch). */
+export function BiasChart({ history, ticker = "Price", action }: { history: SnapshotRow[]; ticker?: string; action?: React.ReactNode }) {
   const ref = useRef<SVGSVGElement>(null);
   const [hover, setHover] = useState<number | null>(null);
 
@@ -97,12 +98,15 @@ export function BiasChart({ history, ticker = "Price" }: { history: SnapshotRow[
     <div>
       {/* Headline in plain words, then the one-line story */}
       <div className="border-b border-line px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-lg font-bold tracking-tight">
           {split ? <>Top traders are <span className="text-muted">split</span> on {ticker}</> : (
             <><span className={`num ${majorityShort ? "text-short" : "text-long"}`}>{share}%</span> of top traders are{" "}
               <span className={majorityShort ? "text-short" : "text-long"}>{majorityShort ? "short" : "long"}</span> {ticker}</>
           )}
         </h2>
+        {action}
+        </div>
         <p className="num mt-0.5 text-xs text-muted">
           {now.short} short · {now.long} long · {usd(now.shortNtl)} short vs {usd(now.longNtl)} long
         </p>

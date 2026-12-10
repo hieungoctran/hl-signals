@@ -92,11 +92,10 @@ export default function CoinPage() {
       </section>
 
       <section className="card">
-        <div className="flex items-center justify-end gap-2 px-5 pt-4">
-          {full ? <Pills value={range} onChange={setRange} options={[{ id: "24h", label: "24h" }, { id: "7d", label: "7 days" }]} />
-            : <span className="flex items-center gap-2 text-xs text-muted">7-day history is Premium <UpgradeButton label="Unlock" /></span>}
-        </div>
-        <BiasChart history={data.history} ticker={name} />
+        <BiasChart history={data.history} ticker={name} action={
+          full ? <Pills value={range} onChange={setRange} options={[{ id: "24h", label: "24h" }, { id: "7d", label: "7 days" }]} />
+            : <span className="flex items-center gap-2 text-xs text-muted">7-day history is Premium <UpgradeButton label="Unlock" /></span>
+        } />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
