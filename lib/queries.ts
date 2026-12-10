@@ -193,9 +193,20 @@ const STATS_COLS = `st.score fill_score, st.trades st_trades, st.wins st_wins, s
   st.held_short st_held_short, st.first_at st_first_at, st.active_days st_active_days`;
 const hasStats = () => !!one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'trader_stats'")?.n;
 
+/** One add or remove from the daily pick (worker selectTraders). */
+export type TraderChange = { day: string; at: number; address: string; action: "add" | "remove"; reason: string | null;
+  score: number | null; source: string | null; display_name: string | null };
+
+function getTraderChanges(): TraderChange[] {
+  if (!one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'trader_changes'")?.n) return [];
+  return all<TraderChange>(`SELECT c.day, c.at, c.address, c.action, c.reason, c.score, c.source, t.display_name
+    FROM trader_changes c LEFT JOIN traders t ON t.address = c.address
+    WHERE c.day >= (SELECT MAX(day) FROM trader_changes) ORDER BY c.action, c.score DESC`);
+}
+
 export function getTraders() {
   const status = getStatus();
-  if (!getDb()) return { status, traders: [] as TraderRow[] };
+  if (!getDb()) return { status, traders: [] as TraderRow[], changes: [] as TraderChange[] };
   const stats = hasStats();
   const traders = all<TraderRow>(`
     SELECT t.*, ${stats ? STATS_COLS : "NULL fill_score"}, COUNT(p.coin) open_positions, COALESCE(SUM(p.coin LIKE 'xyz:%'), 0) stock_positions,
@@ -203,7 +214,7 @@ export function getTraders() {
       COALESCE(SUM(CASE WHEN p.szi < 0 THEN p.position_value END), 0) short_ntl
     FROM traders t LEFT JOIN positions p ON p.address = t.address ${stats ? "LEFT JOIN trader_stats st ON st.address = t.address" : ""}
     WHERE t.active = 1 GROUP BY t.address ORDER BY t.rank IS NULL, t.rank, t.score DESC`);
-  return { status, traders };
+  return { status, traders, changes: getTraderChanges() };
 }
 
 export function getTrader(address: string) {

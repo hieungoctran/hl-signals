@@ -173,6 +173,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Danh sách trader cập nhật **mỗi ngày lúc 07:00 (giờ VN)**, giữ cố định trong ngày. Loại trader lỗ 30 ngày, lỗ quá 10% trong 7 ngày, tụt dưới hạng 240, hoặc đã rút hết tiền. Thêm trader điểm cao nhất. Có nhật ký thay đổi ở trang Traders | Trước đây danh sách đổi mỗi 30 phút, gây xáo trộn và lệnh mở giả |
 | 2026-12-10 | Thêm điểm Trust chạy ẩn; sửa lỗi lệnh mở giả khi trader bị bỏ rồi được thêm lại trong lúc đang chờ đọc | Backtest Trust chưa có khả năng dự báo; lỗi lệnh giả làm sai dữ liệu "vừa mở lệnh" |
 | 2026-12-10 | Thêm quy tắc chạy ẩn "★ + giá xác nhận 4h" (crypto) | Backtest: lợi thế khoảng +24 điểm so với vào ngẫu nhiên, nhưng mẫu nhỏ |
 | 2026-12-10 | ★ Top trader: ngưỡng từ ≥ 95 xuống ≥ 90 (top 10%) | Theo yêu cầu |

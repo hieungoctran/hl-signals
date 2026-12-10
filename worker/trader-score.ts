@@ -19,7 +19,7 @@ const HOLD_DAYS = 3;
 const FULL_TRADES = 50;           // this many closed trades counts as a full sample
 export const MIN_TRADES = 10;      // fewer closed trades in 30 days: not ranked against the others
 const CONFIDENT_TRADES = 20;       // from this many trades the score is not scaled down
-export const RESCORE_MS = 3 * DAY;
+export const RESCORE_MS = DAY; // every candidate's score is at most a day old at the daily pick
 /** A trader at or above this score (0–1) opening a position puts the coin on the Alerts watch list. */
 export const STAR_MIN_SCORE = 0.9;
 
@@ -139,6 +139,11 @@ export function ensureScoreTables(db: DatabaseSync) {
       score      REAL                -- 0–1; shown ×100
     );
     -- A trader scoring 90+ opened a position: the coin goes on the Alerts watch list for a day.
+    -- The daily pick's adds and removes, with the reason (shown on the Traders page).
+    CREATE TABLE IF NOT EXISTS trader_changes (
+      id INTEGER PRIMARY KEY, day TEXT NOT NULL, at INTEGER NOT NULL, address TEXT NOT NULL,
+      action TEXT NOT NULL, reason TEXT, score REAL, source TEXT);
+    CREATE INDEX IF NOT EXISTS idx_tchg_day ON trader_changes(day);
     CREATE TABLE IF NOT EXISTS star_watch (
       id      INTEGER PRIMARY KEY AUTOINCREMENT,
       coin    TEXT NOT NULL,

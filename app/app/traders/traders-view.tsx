@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useLive, LiveDot } from "@/components/live";
 import { SplitBar } from "@/components/bias";
 import { Notice, Td, Th } from "@/components/ui";
-import type { Status, TraderRow } from "@/lib/queries";
-import { ago, pct, signedUsd, traderName, usd } from "@/lib/format";
+import type { Status, TraderChange, TraderRow } from "@/lib/queries";
+import { pct, signedUsd, traderName, usd } from "@/lib/format";
 
 export function TradersView() {
-  const { data, error, now } = useLive<{ status: Status; traders: TraderRow[] }>("/api/traders", 30_000);
+  const { data, error, now } = useLive<{ status: Status; traders: TraderRow[]; changes: TraderChange[] }>("/api/traders", 30_000);
   if (error && !data) return <Notice>Can&apos;t load traders: {error}</Notice>;
   if (!data) return <Notice>Loading…</Notice>;
 
@@ -22,11 +22,14 @@ export function TradersView() {
             money they move: seniority and regularity, number of trades × win rate, how many assets they trade, and
             how often they close within 3 days. 90+ is the top 10%; when one of them opens a position, the coin goes on
             the Alerts watch list. Traders not scored yet show — and keep their old leaderboard rank until scored. Rows marked S actively trade US stocks.
-            List refreshes every 6 hours (last {ago(data.status.leaderboardAt, now)}).
+            The list is updated once a day at 07:00 (Vietnam): traders who lost money over 30 days or more than 10% over
+            7 days, or fell well down the ranking, are dropped; the best-scored newcomers take their place.
           </p>
         </div>
         <LiveDot at={data.status.lastCycleAt} now={now} />
       </div>
+
+      <ChangesCard changes={data.changes} />
 
       <section className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -86,5 +89,28 @@ export function TradersView() {
         </table>
       </section>
     </div>
+  );
+}
+
+/** Today's adds and removes from the daily pick. */
+function ChangesCard({ changes }: { changes: TraderChange[] }) {
+  if (!changes.length) return null;
+  const day = changes[0].day;
+  const adds = changes.filter((c) => c.action === "add"), removes = changes.filter((c) => c.action === "remove");
+  const Item = ({ c }: { c: TraderChange }) => (
+    <li className="flex flex-wrap items-baseline gap-x-2 py-1 text-sm">
+      <Link href={`/app/trader/${c.address}`} className="font-medium hover:underline">{traderName({ ...c, rank: null })}</Link>
+      {c.score !== null && <span className="text-xs text-muted">score {(c.score * 100).toFixed(0)}</span>}
+      {c.reason && <span className="text-xs text-muted">· {c.reason}</span>}
+    </li>
+  );
+  return (
+    <section className="card p-4">
+      <h2 className="font-semibold">Daily update · {day}</h2>
+      <div className="mt-2 grid gap-4 sm:grid-cols-2">
+        <div><div className="text-xs font-semibold text-long">+ Added ({adds.length})</div><ul>{adds.map((c) => <Item key={c.address} c={c} />)}</ul></div>
+        <div><div className="text-xs font-semibold text-short">− Removed ({removes.length})</div><ul>{removes.map((c) => <Item key={c.address} c={c} />)}</ul></div>
+      </div>
+    </section>
   );
 }

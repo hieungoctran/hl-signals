@@ -24,8 +24,12 @@ const STOCK_N = Number(process.env.HL_STOCK_N ?? 80);
 const MIN_ACCOUNT_VALUE = Number(process.env.HL_MIN_AV ?? 50_000);
 // Monthly volume / account value above this looks like a market maker or HFT bot.
 const MAX_TURNOVER = Number(process.env.HL_MAX_TURNOVER ?? 200);
-const LEADERBOARD_REFRESH_MS = 6 * 60 * 60 * 1000;
-const STOCK_PICK_REFRESH_MS = 30 * 60 * 1000;
+// The followed list changes once a day, at DAILY_PICK_UTC_H (00:00 UTC = 07:00 Vietnam), and stays fixed in between.
+const DAILY_PICK_UTC_H = Number(process.env.HL_DAILY_PICK_UTC_H ?? 0);
+// A followed trader keeps their seat while ranked within TOP_N × KEEP_SLACK (no churn over a few places).
+const KEEP_SLACK = 1.2;
+// Dropped at the daily pick: lost more than this over the last 7 days (leaderboard ROI).
+const MAX_WEEK_LOSS = -0.1;
 // Traders with no stock positions get their stock book re-checked this often.
 const STOCK_RECHECK_MS = 30 * 60 * 1000;
 // Traders with no open crypto position get their crypto book re-checked this often.
@@ -82,6 +86,10 @@ async function info<T>(body: object): Promise<T> {
   }
 }
 
+function getMeta(key: string): string | null {
+  return (db.prepare("SELECT value FROM meta WHERE key=?").get(key) as { value: string } | undefined)?.value ?? null;
+}
+
 function setMeta(key: string, value: string | number) {
   db.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
     .run(key, String(value));
@@ -117,6 +125,8 @@ type Candidate = {
 
 /** Every leaderboard wallet that passes the quality filter, best score first. */
 let candidates: Candidate[] = [];
+/** Why a followed wallet failed the filter (only for wallets on the leaderboard); used in the daily change log. */
+let failReason = new Map<string, string>();
 
 /** Percentile rank of each value in [0,1]. */
 function percentiles(values: number[]): number[] {
@@ -132,7 +142,7 @@ async function loadCandidates() {
   if (!res.ok) throw new Error(`leaderboard HTTP ${res.status}`);
   const rows = ((await res.json()) as { leaderboardRows: LbRow[] }).leaderboardRows;
 
-  const passing = rows
+  const all = rows
     .map((r) => {
       const w = Object.fromEntries(r.windowPerformances) as Record<string, Window>;
       const n = (k: string, f: keyof Window) => Number(w[k]?.[f] ?? 0);
@@ -144,12 +154,16 @@ async function loadCandidates() {
         roiDay: n("day", "roi"), roiWeek: n("week", "roi"), roiMonth: n("month", "roi"), roiAll: n("allTime", "roi"),
         vlmMonth: n("month", "vlm"),
       };
-    })
-    .filter((t) =>
-      t.av >= MIN_ACCOUNT_VALUE &&
-      t.pnlMonth > 0 && t.pnlAll > 0 && t.roiMonth > 0 && t.roiAll > 0 &&
-      t.vlmMonth > 0 && t.vlmMonth / t.av <= MAX_TURNOVER,
-    );
+    });
+  const why = (t: (typeof all)[number]) =>
+    t.av < MIN_ACCOUNT_VALUE ? "account under $50K"
+    : t.pnlMonth <= 0 || t.roiMonth <= 0 ? "lost money over 30 days"
+    : t.pnlAll <= 0 || t.roiAll <= 0 ? "lost money all-time"
+    : t.roiWeek < MAX_WEEK_LOSS ? `lost ${Math.round(-t.roiWeek * 100)}% over 7 days`
+    : t.vlmMonth <= 0 ? "no trading this month"
+    : t.vlmMonth / t.av > MAX_TURNOVER ? "trades like a market maker" : null;
+  failReason = new Map();
+  const passing = all.filter((t) => { const w = why(t); if (w) failReason.set(t.address, w); return !w; });
 
   // Stopgap until a trader is scored from their own trades (trader-score.ts): the old leaderboard blend, so the
   // followed list doesn't churn while scores fill in. It only orders who gets scored first and the unscored.
@@ -178,8 +192,10 @@ function rescoreCandidates() {
  * Tracked set = top TOP_N candidates overall, plus the best-scoring candidates that were
  * seen trading stocks recently (the overall leaderboard is mostly crypto traders).
  */
-function selectTraders(): number {
+function selectTraders(daily = false): number {
   const now = Date.now();
+  const wasActive = new Map((db.prepare("SELECT address, source FROM traders WHERE active=1").all() as { address: string; source: string | null }[])
+    .map((r) => [r.address, r.source]));
   rescoreCandidates();
   // Wallets we polled and found empty (no perp or stock margin) make room for the next candidate.
   const empty = new Set(
@@ -188,7 +204,16 @@ function selectTraders(): number {
       .map((r) => r.address),
   );
   const usable = candidates.filter((t) => !empty.has(t.address));
-  const top = usable.slice(0, TOP_N);
+  // Followed traders ranked within TOP_N × KEEP_SLACK keep their seat; the best newcomers fill the rest.
+  const keepLimit = Math.round(TOP_N * KEEP_SLACK);
+  const stay = new Set(usable.slice(0, keepLimit).filter((t) => wasActive.has(t.address)).map((t) => t.address));
+  const top: Candidate[] = [];
+  let room = TOP_N - Math.min(TOP_N, stay.size);
+  for (const t of usable) {
+    if (top.length >= TOP_N + stay.size) break;
+    if (stay.has(t.address)) top.push(t);
+    else if (room > 0) { top.push(t); room--; }
+  }
   const inTop = new Set(top.map((t) => t.address));
   const seen = new Set(
     (db.prepare("SELECT address FROM stock_seen WHERE last_seen >= ?").all(now - 7 * 86_400_000) as { address: string }[])
@@ -218,15 +243,32 @@ function selectTraders(): number {
     stockPicks.forEach((t) => write(t, null, "stocks"));
     // Traders that dropped out stop counting toward consensus.
     const active = db.prepare("SELECT address FROM traders WHERE active=1").all() as { address: string }[];
+    const logChange = db.prepare("INSERT INTO trader_changes(day, at, address, action, reason, score, source) VALUES(?,?,?,?,?,?,?)");
+    const day = new Date(now).toISOString().slice(0, 10);
+    const scoreNow = scoreOf(db);
+    const rankOf = new Map(usable.map((t, i) => [t.address, i + 1]));
+    if (daily) {
+      const stockSet = new Set(stockPicks);
+      for (const t of [...top, ...stockPicks]) if (!wasActive.has(t.address))
+        logChange.run(day, now, t.address, "add", stockSet.has(t) ? "active stock trader, high score" : `rank ${rankOf.get(t.address)} by score`,
+          scoreNow.get(t.address) ?? null, stockSet.has(t) ? "stocks" : "leaderboard");
+    }
     for (const { address } of active) {
       if (!keep.has(address)) {
+        if (daily) {
+          const reason = failReason.get(address) ?? (empty.has(address) ? "account emptied"
+            : wasActive.get(address) === "stocks" && rankOf.has(address) ? `no longer among the top ${STOCK_N} stock traders`
+            : rankOf.has(address) ? `fell to rank ${rankOf.get(address)} (keeps a seat down to ${keepLimit})` : "left the leaderboard");
+          logChange.run(day, now, address, "remove", reason, scoreNow.get(address) ?? null, null);
+        }
         // Forget when they were last read: if they come back, their book is learned afresh (no fake "open" events).
         db.prepare("UPDATE traders SET active=0, rank=NULL, last_polled=NULL, last_polled_xyz=NULL WHERE address=?").run(address);
         db.prepare("DELETE FROM positions WHERE address=?").run(address);
       }
     }
   });
-  log(`tracking ${top.length} top traders + ${stockPicks.length} stock traders (${seen.size} stock wallets seen, ${empty.size} empty skipped)`);
+  if (daily) setMeta("daily_pick_day", new Date(now).toISOString().slice(0, 10));
+  log(`${daily ? "daily pick: " : ""}tracking ${top.length} top traders + ${stockPicks.length} stock traders (${seen.size} stock wallets seen, ${empty.size} empty skipped)`);
   return stockPicks.length;
 }
 
@@ -620,7 +662,6 @@ async function main() {
   const saved = db.prepare("SELECT value FROM meta WHERE key='request_gap_ms'").get() as { value: string } | undefined;
   if (saved) requestGap = Math.min(MAX_GAP_MS, Math.max(REQUEST_GAP_MS, Number(saved.value)));
   let lastLb = 0;
-  let lastPick = 0;
   let cycle = 0;
   let streamStarted = false;
   let jobs: Job[] = [];
@@ -629,21 +670,22 @@ async function main() {
   let starSince = Date.now();
 
   for (;;) {
-    if (Date.now() - lastLb > LEADERBOARD_REFRESH_MS) {
+    // The followed list changes once a day (DAILY_PICK_UTC_H). In between it stays fixed; the leaderboard is only
+    // loaded for that pick (and once at start, for the scoring pool).
+    const nowD = new Date();
+    const today = nowD.toISOString().slice(0, 10);
+    const pickDue = nowD.getUTCHours() >= DAILY_PICK_UTC_H && getMeta("daily_pick_day") !== today;
+    if (!lastLb || pickDue) {
       try {
         await loadCandidates();
         lastLb = Date.now();
-        lastPick = 0;
       } catch (e) {
         log("leaderboard failed:", (e as Error).message);
         if (!lastLb) { await sleep(30_000); continue; }
       }
     }
-    if (Date.now() - lastPick > STOCK_PICK_REFRESH_MS) {
-      const picked = selectTraders();
-      // Right after start the trade stream has seen nobody yet: pick again in 5 minutes.
-      lastPick = picked ? Date.now() : Date.now() - STOCK_PICK_REFRESH_MS + 5 * 60_000;
-    }
+    const tracked0 = (db.prepare("SELECT COUNT(*) n FROM traders WHERE active=1").get() as { n: number }).n;
+    if (lastLb && (pickDue || !tracked0)) selectTraders(true);
 
     const started = Date.now();
     try { await refreshPrices(); } catch (e) { log("prices failed:", (e as Error).message); }
