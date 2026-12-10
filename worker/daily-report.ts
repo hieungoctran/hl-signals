@@ -36,6 +36,8 @@ export type MarketReport = {
   outcomes: Record<string, number>; longestLosingStreak: number; maxDrawdownR: number; avgHoldH: number;
   losers: { n: number; avgMfeR: number; wentHalfRFirst: number }; winners: { n: number; avgMaeR: number; deepPullback: number };
   groups: Group[]; suggestions: Suggestion[]; withContext: number;
+  /** Trades closed by the basket take-profit, and what the same trades did when left to their own exit (hidden). */
+  basket: { trades: number; closes: number; r: number; aloneDone: number; aloneR: number; aloneOpen: number };
 };
 export type DailyReport = { day: string; at: number; since: number | null; markets: MarketReport[]; exits: ExitRow[]; notes: string[] };
 type ExitRow = { market: string; exit: string; n: number; avgR: number; win: number; liveAvgR: number; liveWin: number };
@@ -89,7 +91,20 @@ function loadTrades(db: DatabaseSync): { closed: Trade[]; open: Map<string, numb
   return { closed, open, since: rows.length ? Math.min(...rows.map((r) => r.entry_at)) : null };
 }
 
-function marketReport(market: "crypto" | "stocks", ts: Trade[], open: number, now: number): MarketReport {
+function basketFor(db: DatabaseSync, ts: Trade[]): MarketReport["basket"] {
+  const b = ts.filter((t) => t.outcome === "basket_tp");
+  const out = { trades: b.length, closes: new Set(b.map((t) => t.closedAt)).size, r: b.reduce((a, t) => a + t.r, 0), aloneDone: 0, aloneR: 0, aloneOpen: 0 };
+  if (!b.length || !(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='setup_exits'").get() as { n: number }).n) return out;
+  const q = db.prepare("SELECT closed_at, ret_r FROM setup_exits WHERE setup_id = ? AND exit_id = 'no_basket'");
+  for (const t of b) {
+    const x = q.get(t.id) as { closed_at: number | null; ret_r: number | null } | undefined;
+    if (!x) continue;
+    if (x.closed_at !== null && x.ret_r !== null) { out.aloneDone++; out.aloneR += x.ret_r; } else out.aloneOpen++;
+  }
+  return out;
+}
+
+function marketReport(db: DatabaseSync, market: "crypto" | "stocks", ts: Trade[], open: number, now: number): MarketReport {
   ts = [...ts].sort((a, b) => a.closedAt - b.closedAt);
   // Streak and drawdown, in closing order.
   let streak = 0, longest = 0, eq = 0, peak = 0, dd = 0;
@@ -139,7 +154,7 @@ function marketReport(market: "crypto" | "stocks", ts: Trade[], open: number, no
     outcomes, longestLosingStreak: longest, maxDrawdownR: dd, avgHoldH: avg(ts.map((t) => t.holdH)),
     losers: { n: losers.length, avgMfeR: avg(losers.map((t) => t.mfeR)), wentHalfRFirst: losers.filter((t) => t.mfeR >= 0.5).length },
     winners: { n: winners.length, avgMaeR: avg(winners.map((t) => t.maeR)), deepPullback: winners.filter((t) => t.maeR >= 0.7).length },
-    groups, suggestions: suggestions.slice(0, 5), withContext: ts.filter((t) => t.ctx).length,
+    groups, suggestions: suggestions.slice(0, 5), withContext: ts.filter((t) => t.ctx).length, basket: basketFor(db, ts),
   };
 }
 
@@ -170,6 +185,11 @@ function notesFor(m: MarketReport, exits: ExitRow[]): string[] {
     out.push(`${name}: ${m.winners.deepPullback}/${m.winners.n} lệnh thắng từng bị kéo ngược ≥ 0.7R. Cắt lỗ đang sát; nới cắt lỗ có thể làm giảm số lệnh bị quét.`);
   for (const g of m.groups.filter((x) => x.flag).slice(0, 3))
     out.push(`${name}: nhóm "${g.feature}: ${g.value}" yếu (${g.all.n} lệnh, winrate ${pct(g.all.win)}, ${fR(g.all.avgR)}/lệnh).`);
+  const bk = m.basket;
+  if (bk.trades) {
+    const done = bk.aloneDone ? ` Cùng các lệnh đó nếu để tự chạy: ${fR(bk.aloneR)} trên ${bk.aloneDone} lệnh đã kết thúc${bk.aloneOpen ? `, ${bk.aloneOpen} lệnh vẫn đang chạy` : ""}.` : "";
+    out.push(`${name}: chốt lời cả giỏ ${bk.closes} lần (${bk.trades} lệnh), thu ${fR(bk.r)}.${done}`);
+  }
   if (!m.suggestions.length) out.push(`${name}: chưa có bộ lọc nào giúp ích ở cả hai nửa dữ liệu.`);
   for (const e of exits.filter((x) => x.market === m.market && x.n >= MIN_GROUP))
     if (e.avgR - e.liveAvgR > 0.15) out.push(`${name}: cách thoát "${e.exit}" (chạy ẩn) đang tốt hơn cách đang dùng: ${fR(e.avgR)} so với ${fR(e.liveAvgR)}/lệnh trên ${e.n} lệnh.`);
@@ -179,7 +199,7 @@ function notesFor(m: MarketReport, exits: ExitRow[]): string[] {
 export function buildReport(db: DatabaseSync, now = Date.now()): DailyReport {
   const { closed, open, since } = loadTrades(db);
   const exits = exitRows(db);
-  const markets = (["crypto", "stocks"] as const).map((m) => marketReport(m, closed.filter((t) => t.market === m), open.get(m) ?? 0, now));
+  const markets = (["crypto", "stocks"] as const).map((m) => marketReport(db, m, closed.filter((t) => t.market === m), open.get(m) ?? 0, now));
   return { day: new Date(now + 7 * HOUR).toISOString().slice(0, 10), at: now, since, markets, exits, notes: markets.flatMap((m) => notesFor(m, exits)) };
 }
 

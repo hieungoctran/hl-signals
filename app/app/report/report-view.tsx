@@ -5,7 +5,7 @@ import type { DailyReport, MarketReport, Stats } from "@/worker/daily-report";
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const fR = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
 const tone = (x: number) => (x > 0 ? "text-long" : x < 0 ? "text-short" : "text-muted");
-const OUTCOMES: Record<string, string> = { hit_target: "Chạm mục tiêu", locked_profit: "Khóa lời", hit_stop: "Cắt lỗ", expired: "Hết hạn", closed_early: "Đóng sớm" };
+const OUTCOMES: Record<string, string> = { hit_target: "Chạm mục tiêu", locked_profit: "Khóa lời", hit_stop: "Cắt lỗ", expired: "Hết hạn", closed_early: "Đóng sớm", basket_tp: "Chốt lời cả giỏ" };
 
 function StatLine({ s }: { s: Stats }) {
   if (!s.n) return <span className="text-muted">—</span>;

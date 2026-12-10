@@ -20,14 +20,18 @@ const DAY = 86_400_000;
 const CLOSED: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "TARGET HIT", cls: "text-long" },
   locked_profit: { label: "PROFIT LOCKED", cls: "text-long" },
+  basket_tp: { label: "BASKET TP", cls: "text-long" },
   hit_stop: { label: "STOPPED OUT", cls: "text-short" },
   expired: { label: "EXPIRED", cls: "text-muted" },
   closed_early: { label: "CLOSED", cls: "text-muted" },
 };
 
+/** How often the board reloads; the worker manages Alerts trades every 10s. */
+const REFRESH_MS = 10_000;
+
 /** One table, one row per symbol, grouped like a signal board: entries, then watching, then recently closed. */
 export function AlertsView() {
-  const { data, error, now } = useLive<Data>("/api/setups", 15_000);
+  const { data, error, now, loadedAt } = useLive<Data>("/api/setups", REFRESH_MS);
   const coins = useAllCoins();
   const watch = useWatchlist();
   if (error && !data) return <Notice>Can&apos;t load alerts: {error}</Notice>;
@@ -74,10 +78,15 @@ export function AlertsView() {
           <span>{watching.length + stars.length} WATCH</span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted">
-          <span className="num flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5">
+          <span className="num relative flex items-center gap-2 overflow-hidden rounded-full border border-line bg-surface px-3 py-1.5">
             <i className="size-2 rounded-full bg-brand" />
             {now ? new Date(now).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
-            <span className="text-muted">· updates every 15s</span>
+            <span className="text-muted">· updates every {REFRESH_MS / 1000}s</span>
+            {/* Time until the next refresh: full right after a load, draining to empty. */}
+            {loadedAt > 0 && (
+              <i key={loadedAt} aria-hidden className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-brand"
+                style={{ animation: `drain ${REFRESH_MS}ms linear forwards` }} />
+            )}
           </span>
           {full ? <NotifyButton /> : <span>🔔 Notifications are Premium</span>}
         </div>

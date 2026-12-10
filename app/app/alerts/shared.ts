@@ -17,6 +17,7 @@ export const sideOf = (r: SetupRow) => (r.side > 0 ? "long" : "short") as "long"
 export const OUTCOME: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "Target hit", cls: "bg-long/10 text-long" },
   locked_profit: { label: "Profit locked", cls: "bg-long/10 text-long" },
+  basket_tp: { label: "Basket take-profit", cls: "bg-long/10 text-long" },
   hit_stop: { label: "Stopped out", cls: "bg-short/10 text-short" },
   expired: { label: "Expired", cls: "bg-surface-2 text-muted" },
   closed_early: { label: "Closed", cls: "bg-surface-2 text-muted" },

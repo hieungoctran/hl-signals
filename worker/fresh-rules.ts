@@ -14,6 +14,10 @@ import { marketOf, type Market } from "./signals.ts";
 
 const HOUR = 3_600_000;
 const COOLDOWN_H = 12;
+/** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market. */
+export const BASKET_R = 3;
+/** A coin closed by the basket take-profit may be entered again after this long (instead of COOLDOWN_H). */
+const BASKET_COOLDOWN_H = 1;
 
 export type FreshRule = {
   id: string; market: Market;
@@ -136,10 +140,12 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
     WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number;
       sl0: number; hi: number | null; lo: number | null }[];
-  // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest).
+  // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest);
+  // a trade closed by the basket take-profit only blocks its coin for 1h after the close.
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
-  for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE entry_at >= ? AND params_id IN (${ids.map(() => "?").join(",")})`)
-    .all(now - COOLDOWN_H * HOUR, ...ids) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
+  for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE entry_at >= ?
+      AND (outcome IS NULL OR outcome != 'basket_tp' OR closed_at >= ?) AND params_id IN (${ids.map(() => "?").join(",")})`)
+    .all(now - COOLDOWN_H * HOUR, now - BASKET_COOLDOWN_H * HOUR, ...ids) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
@@ -147,9 +153,10 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
     stop, target, rr, crowd, adders, hi, lo, stop0, ctx) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const range = db.prepare("UPDATE setups SET hi=?, lo=? WHERE id=?");
   const trail = db.prepare(`UPDATE setups SET stop=?, target=?, hi=?, lo=?, rr=${LADDER.start}, stop0=COALESCE(stop0, ?) WHERE id=?`);
-  let opened = 0, closed = 0;
+  let opened = 0, closed = 0, basketLog: string | null = null;
 
   tx(() => {
+    const basket: { id: number; side: number; entry: number; px: number; r: number }[] = [];
     for (const r of openRows) {
       const rule = r.rule === STAR_RULE.id ? STAR_RULE : FRESH_RULES.find((x) => x.id === r.rule);
       const px = prices.get(r.coin);
@@ -170,6 +177,14 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       }
       else range.run(Math.max(r.hi ?? r.entry, px), Math.min(r.lo ?? r.entry, px), r.id); // best/worst price, for the report
       if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); closed++; }
+      else if (rule !== STAR_RULE && r.sl0 !== r.entry) basket.push({ id: r.id, side: s, entry: r.entry, px, r: (s * (px - r.entry)) / Math.abs(r.entry - r.sl0) });
+    }
+    // Basket take-profit, over the trades users see (the hidden star rule is left out).
+    const basketR = basket.reduce((a, b) => a + b.r, 0);
+    if (basket.length && basketR >= BASKET_R) {
+      for (const b of basket) close.run(now, b.px, "basket_tp", b.side * (b.px / b.entry - 1), b.id);
+      closed += basket.length;
+      basketLog = `basket TP: closed ${basket.length} trades at +${basketR.toFixed(2)}R`;
     }
 
     for (const [coin, list] of byCoin) {
@@ -224,5 +239,5 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       opened++;
     }
   });
-  return { opened, closed };
+  return { opened, closed, basket: basketLog };
 }

@@ -299,6 +299,24 @@ const recentlyPolled = new Map<string, number>(); // "address|dex" -> last poll
 
 const ROUND_MS = 60_000;          // snapshots + signals refresh at least this often
 const HOT_COOLDOWN_MS = 15_000;   // busy traders: at most one extra read per 15s
+const FAST_MS = 10_000;           // Alerts trades are managed this often, on prices from the trade stream
+
+/** Last traded price per coin from the trade stream, since the last fast round. */
+const streamPx = new Map<string, number>();
+
+/** Between full rounds: move prices to the latest trade and manage the Alerts trades (no API requests). */
+function fastRound() {
+  if (!streamPx.size) return;
+  const now = Date.now();
+  const stmt = db.prepare("UPDATE prices SET mark_px = ?, updated_at = ? WHERE coin = ?");
+  tx(() => { for (const [coin, px] of streamPx) stmt.run(px, now, coin); });
+  streamPx.clear();
+  try {
+    const fr = updateFreshRules(db, tx);
+    if (fr.basket) log(fr.basket);
+    if (fr.opened || fr.closed) log(`fresh rules (fast): ${fr.opened} opened, ${fr.closed} closed`);
+  } catch (e) { log("fast round failed:", (e as Error).message); }
+}
 
 function takeHot(): Job | null {
   const now = Date.now();
@@ -347,6 +365,7 @@ function watchTrades(coins: () => string[]) {
       if (msg.channel !== "trades") return;
       for (const t of msg.data) {
         const ntl = Number(t.px) * Number(t.sz);
+        if (Number(t.px) > 0) streamPx.set(t.coin, Number(t.px));
         const stock = t.coin.startsWith(`${STOCK_DEX}:`);
         for (const u of t.users) {
           const a = u.toLowerCase();
@@ -711,7 +730,9 @@ async function main() {
     let ok = 0, hotPolled = 0, skipped = 0;
     const inflight: Promise<void>[] = [];
     let hotTurn = false;
+    let nextFast = Date.now() + FAST_MS;
     while (Date.now() < roundEnds) {
+      if (Date.now() >= nextFast) { fastRound(); nextFast = Date.now() + FAST_MS; }
       // Every other request goes to a trader who just traded, so the sweep keeps moving.
       hotTurn = !hotTurn;
       const h = hotTurn || next >= jobs.length ? takeHot() : null;
@@ -746,6 +767,7 @@ async function main() {
       if (xs) log(`exit shadow: ${xs} closed`);
       const tr = updateTrust(db, tx); // entry-quality grading, background only
       if (tr.opened || tr.graded) log(`trust: ${tr.opened} new trades, ${tr.graded} graded`);
+      if (fr.basket) log(fr.basket);
       if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
     } catch (e) { log("setups failed:", (e as Error).message); }
     // Score a trader or two from their fills, and watch coins that a 90+ trader just opened.

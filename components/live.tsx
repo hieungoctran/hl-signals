@@ -7,6 +7,7 @@ export function useLive<T>(url: string | null, everyMs = 10_000) {
   const [error, setError] = useState<string | null>(null);
   // 0 until mounted: the clock is read only in the browser, never during prerender.
   const [now, setNow] = useState(0);
+  const [loadedAt, setLoadedAt] = useState(0); // last successful load, to restart a countdown bar
 
   useEffect(() => {
     if (!url) return;
@@ -17,7 +18,7 @@ export function useLive<T>(url: string | null, everyMs = 10_000) {
         const json = await res.json();
         if (!alive) return;
         if (!res.ok) setError(json.error ?? `HTTP ${res.status}`);
-        else { setData(json as T); setError(null); setNow(Date.now()); }
+        else { const t = Date.now(); setData(json as T); setError(null); setNow(t); setLoadedAt(t); }
       } catch (e) {
         if (alive) setError((e as Error).message);
       }
@@ -28,7 +29,7 @@ export function useLive<T>(url: string | null, everyMs = 10_000) {
     return () => { alive = false; clearInterval(id); clearInterval(tick); };
   }, [url, everyMs]);
 
-  return { data, error, now };
+  return { data, error, now, loadedAt };
 }
 
 export function LiveDot({ at, now }: { at: number | null; now: number }) {
