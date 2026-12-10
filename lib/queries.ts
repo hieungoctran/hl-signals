@@ -1,5 +1,6 @@
 import { getDb } from "./db";
 import { FRESH_RULES } from "@/worker/fresh-rules";
+import { buildReport, type DailyReport } from "@/worker/daily-report";
 
 export type Status = {
   ready: boolean;
@@ -357,4 +358,18 @@ export function getSetups() {
       SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
     FROM setups GROUP BY params_id ORDER BY params_id`);
   return { status: getStatus(), open, watching, history, stats, stars: getStars() };
+}
+
+/** The daily Alerts review (worker/daily-report.ts): a stored day, or a live preview when none is stored yet. */
+export function getDailyReport(day?: string): { report: DailyReport | null; days: string[]; preview: boolean } {
+  const db = getDb();
+  if (!db) return { report: null, days: [], preview: false };
+  const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'daily_reports'")?.n;
+  const days = has ? all<{ day: string }>("SELECT day FROM daily_reports ORDER BY day DESC LIMIT 60").map((r) => r.day) : [];
+  const pick = day && days.includes(day) ? day : days[0];
+  if (pick) {
+    const row = one<{ json: string }>("SELECT json FROM daily_reports WHERE day = ?", pick);
+    if (row) return { report: JSON.parse(row.json) as DailyReport, days, preview: false };
+  }
+  return { report: buildReport(db), days, preview: true };
 }

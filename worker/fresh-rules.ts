@@ -49,8 +49,41 @@ export const STAR_RULE = { id: "star:crypto:v1", market: "crypto" as Market, mom
 
 /** stop0: the first stop, kept while a ladder trade's stop moves up (R is measured from it). */
 export function ensureFreshColumns(db: DatabaseSync) {
-  if (!(db.prepare("PRAGMA table_info(setups)").all() as { name: string }[]).some((c) => c.name === "stop0"))
-    db.exec("ALTER TABLE setups ADD COLUMN stop0 REAL");
+  const cols = (db.prepare("PRAGMA table_info(setups)").all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes("stop0")) db.exec("ALTER TABLE setups ADD COLUMN stop0 REAL");
+  if (!cols.includes("ctx")) db.exec("ALTER TABLE setups ADD COLUMN ctx TEXT"); // JSON EntryContext, for the daily report
+}
+
+/** What the market and the crowd looked like when a trade was opened (worker/daily-report.ts groups trades by it). */
+export type EntryContext = {
+  hourVN: number;                              // 0–23, Vietnam time
+  btc4: number | null; btc24: number | null;   // BTC return over the last 4h / 24h
+  coin4: number | null; coin24: number | null; // this coin's return over the last 4h / 24h
+  vol: number;                                 // daily volatility used for the stop
+  funding: number | null;                      // hourly funding rate
+  traders: number; bias: number;               // traders counted and their weighted consensus
+  fresh: number;                               // fresh positions agreeing
+  avgScore: number | null; avgTrust: number | null; // of the counted traders
+};
+
+function entryContext(db: DatabaseSync, coin: string, now: number, vol: number,
+  crowd: { score: number; trust: number | null }[], bias: number, fresh: number): EntryContext {
+  const pxAt = db.prepare("SELECT px FROM price_hist WHERE coin = ? AND ts <= ? ORDER BY ts DESC LIMIT 1");
+  const mark = db.prepare("SELECT mark_px, funding FROM prices WHERE coin = ?");
+  const ret = (c: string, h: number) => {
+    const cur = (mark.get(c) as { mark_px: number } | undefined)?.mark_px;
+    const then = (pxAt.get(c, now - h * HOUR) as { px: number } | undefined)?.px;
+    return cur && then ? cur / then - 1 : null;
+  };
+  const trusts = crowd.map((q) => q.trust).filter((t): t is number => t !== null);
+  return {
+    hourVN: (new Date(now).getUTCHours() + 7) % 24,
+    btc4: ret("BTC", 4), btc24: ret("BTC", 24), coin4: ret(coin, 4), coin24: ret(coin, 24), vol,
+    funding: (mark.get(coin) as { funding: number | null } | undefined)?.funding ?? null,
+    traders: crowd.length, bias, fresh,
+    avgScore: crowd.length ? crowd.reduce((a, q) => a + q.score, 0) / crowd.length : null,
+    avgTrust: trusts.length ? trusts.reduce((a, t) => a + t, 0) / trusts.length : null,
+  };
 }
 
 /** One-time wipe of the Alerts data before the switch to these rules (Dec 10, 2026). Signals are not touched. */
@@ -88,9 +121,9 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const prices = new Map((db.prepare("SELECT coin, mark_px FROM prices WHERE mark_px > 0").all() as
     { coin: string; mark_px: number }[]).map((r) => [r.coin, r.mark_px]));
   // opened_at: when the worker saw this position open or flip (null if it was already open on first sight).
-  const pos = db.prepare(`SELECT p.address, p.coin, p.szi, p.opened_at, t.score FROM positions p
+  const pos = db.prepare(`SELECT p.address, p.coin, p.szi, p.opened_at, t.score, t.trust FROM positions p
     JOIN traders t ON t.address = p.address AND t.active = 1 WHERE p.szi != 0`).all() as
-    { address: string; coin: string; szi: number; opened_at: number | null; score: number }[];
+    { address: string; coin: string; szi: number; opened_at: number | null; score: number; trust: number | null }[];
   // Top 25% cut, over every followed trader's score.
   const scores = (db.prepare("SELECT score FROM traders WHERE active = 1").all() as { score: number }[]).map((r) => r.score).sort((a, b) => a - b);
   const topCut = scores.length ? scores[Math.floor(0.75 * (scores.length - 1))] : Infinity;
@@ -111,7 +144,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
-    stop, target, rr, crowd, adders, hi, lo, stop0) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    stop, target, rr, crowd, adders, hi, lo, stop0, ctx) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const range = db.prepare("UPDATE setups SET hi=?, lo=? WHERE id=?");
   const trail = db.prepare(`UPDATE setups SET stop=?, target=?, hi=?, lo=?, rr=${LADDER.start}, stop0=COALESCE(stop0, ?) WHERE id=?`);
   let opened = 0, closed = 0;
 
@@ -134,6 +168,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const nextR = peakR < LADDER.start ? LADDER.start : stopR + LADDER.gap + LADDER.step;
         trail.run(r.entry + s * stopR * R, r.entry + s * nextR * R, hi, lo, r.sl0, r.id);
       }
+      else range.run(Math.max(r.hi ?? r.entry, px), Math.min(r.lo ?? r.entry, px), r.id); // best/worst price, for the report
       if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); closed++; }
     }
 
@@ -163,7 +198,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         // Ladder trades show the first rung (+1R, where the stop starts locking profit) as their target.
         const target = rule.exit === "ladder" ? px * (1 + side * LADDER.start * rule.slK * vol) : px * (1 + side * rule.tpK * vol);
         insert.run(rule.id, coin, side, now, now, px, px, px, stop, target,
-          rule.exit === "ladder" ? LADDER.start : rule.tpK / rule.slK, counted.length, fresh, px, px, stop);
+          rule.exit === "ladder" ? LADDER.start : rule.tpK / rule.slK, counted.length, fresh, px, px, stop,
+          JSON.stringify(entryContext(db, coin, now, vol, counted, bias, fresh)));
         openKey.add(`${rule.id}|${coin}`);
         opened++;
       }
@@ -182,7 +218,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!vol) continue;
       const sstop = px * (1 - st.side * STAR_RULE.slK * vol);
       insert.run(STAR_RULE.id, st.coin, st.side, now, now, px, px, px, sstop,
-        px * (1 + st.side * STAR_RULE.tpK * vol), STAR_RULE.tpK / STAR_RULE.slK, st.n, st.n, px, px, sstop);
+        px * (1 + st.side * STAR_RULE.tpK * vol), STAR_RULE.tpK / STAR_RULE.slK, st.n, st.n, px, px, sstop,
+        JSON.stringify(entryContext(db, st.coin, now, vol, [], st.side, st.n)));
       openKey.add(`${STAR_RULE.id}|${st.coin}`);
       opened++;
     }

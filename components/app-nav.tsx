@@ -13,6 +13,7 @@ const LINKS = [
 /** Pill-style section switcher for the app header. */
 const ADMIN_LINKS = [
   { href: "/app/traders", label: "Top traders", match: (p: string) => p.startsWith("/app/trader") },
+  { href: "/app/report", label: "Report", match: (p: string) => p.startsWith("/app/report") },
 ];
 
 export function AppNav() {

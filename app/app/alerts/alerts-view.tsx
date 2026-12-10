@@ -105,6 +105,7 @@ export function AlertsView() {
               <GroupHead label="Entry signals" n={open.length + lockedOpen} />
               {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
               {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
+              {open.length > 0 && <TotalRow rows={open} />}
               {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
 
               <GroupHead label="Watching" n={watching.length + stars.length} />
@@ -153,6 +154,29 @@ function LockedRow({ n }: { n: number }) {
           <UpgradeButton className="mt-1" />
         </div>
       </td>
+    </tr>
+  );
+}
+
+/** Under the open entries: their profit added up, in % and in R (R = each trade's first stop distance). */
+function TotalRow({ rows }: { rows: SetupRow[] }) {
+  let pctSum = 0, rSum = 0;
+  for (const r of rows) {
+    if (!r.mark_px || !r.entry) continue;
+    const ret = r.side * (r.mark_px / r.entry - 1);
+    const risk = Math.abs(r.entry - (r.stop0 ?? r.stop ?? r.entry)) / r.entry;
+    pctSum += ret;
+    if (risk > 0) rSum += ret / risk;
+  }
+  const cls = (x: number) => (x >= 0 ? "text-long" : "text-short");
+  return (
+    <tr className="border-t-2 border-line bg-surface-2/60 font-semibold">
+      <td className="px-2 py-2.5" />
+      <td className="px-3 py-2.5 text-left text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</td>
+      <td /><td /><td /><td /><td /><td />
+      <Td><span className={cls(rSum)} title="Sum of each open trade's profit in R">{rSum >= 0 ? "+" : ""}{rSum.toFixed(2)}R</span></Td>
+      <Td><span className={cls(pctSum)} title="Sum of each open trade's profit %">{pct(pctSum, 1)}</span></Td>
+      <td />
     </tr>
   );
 }

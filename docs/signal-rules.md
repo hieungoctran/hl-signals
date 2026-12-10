@@ -187,12 +187,20 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 - **Signals stocks**: chưa có lợi thế rõ (t ≈ 1.3).
 - **Đang thử**: thêm điều kiện "giá đã đi đúng hướng signal so với thị trường trong 4 giờ qua". Trên dữ liệu 2–9/12: crypto t ≈ 3.2 sau 4h. Chưa áp dụng live.
 
+### Báo cáo Alerts hằng ngày (từ 10/12/2026)
+- Mỗi sáng **07:15 (giờ VN)**, worker phân tích toàn bộ lệnh Alerts đã đóng (`worker/daily-report.ts`) và lưu vào bảng `daily_reports`. Xem ở trang admin **/app/report**.
+- Mỗi lệnh mới lưu **bối cảnh lúc vào** (cột `setups.ctx`): giờ VN, BTC và mã đó chạy 4h/24h, độ biến động, funding, số trader, mức đồng thuận, số lệnh mới, điểm và Trust trung bình. Lệnh cũ không có bối cảnh.
+- Báo cáo gồm: winrate và R so với backtest, chuỗi thua, sụt vốn, lệnh thua từng lời bao nhiêu trước khi quay đầu, lệnh thắng bị kéo ngược bao xa, kết quả theo từng nhóm, so sánh cách thoát chạy ẩn.
+- **Gợi ý bộ lọc** chỉ hiện khi bỏ nhóm đó giúp ích ở **cả hai nửa** dữ liệu, loại ít nhất 5 lệnh và giữ ít nhất 60% số lệnh. Nhóm chỉ bị đánh dấu yếu khi có ít nhất 10 lệnh.
+- **Không tự đổi quy tắc.** Mỗi gợi ý cần chủ sản phẩm duyệt và backtest lại.
+
 ---
 
 ## Nhật ký thay đổi
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Thêm báo cáo Alerts hằng ngày (07:15 giờ VN, trang /app/report) và lưu bối cảnh lúc vào lệnh. Bảng Alerts có dòng tổng Profit % và R dưới Entry signals | Rút kinh nghiệm từ lệnh thật; quy tắc không đổi |
 | 2026-12-10 | Crypto trên Alerts chuyển sang **khóa lời bậc thang, không giới hạn thời gian**; stocks giữ chốt hết ở +0.5R | Theo quyết định của chủ sản phẩm, sau backtest |
 | 2026-12-10 | Chạy ẩn 2 cách thoát lệnh (bậc thang, chốt nửa + bậc thang) song song với Alerts | Backtest chưa đủ chắc; so trên dữ liệu thật |
 | 2026-12-10 | Danh sách trader cập nhật **mỗi ngày lúc 07:00 (giờ VN)**, giữ cố định trong ngày. Loại trader lỗ 30 ngày, lỗ quá 10% trong 7 ngày, tụt dưới hạng 240, hoặc đã rút hết tiền. Thêm trader điểm cao nhất. Có nhật ký thay đổi ở trang Traders | Trước đây danh sách đổi mỗi 30 phút, gây xáo trộn và lệnh mở giả |
