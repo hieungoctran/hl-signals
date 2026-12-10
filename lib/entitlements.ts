@@ -1,5 +1,6 @@
 // Who sees what. One place decides the tier; every API trims its data with it, so a locked feature
 // stays locked even when someone calls the API directly.
+import { cookies } from "next/headers";
 import { currentUser, isAdmin, type User } from "@/lib/auth";
 
 /** anon: signed out · trial: first days after signup · free: trial over, not paying · premium: paying (or admin). */
@@ -26,9 +27,27 @@ export const FREE_LIMITS = {
 
 export const PRICES = { monthly: 19.99, yearly: 200 };
 
+// ---------------------------------------------------------------- admin "View as"
+
+/** Admins can see the site as another tier to test it. Kept in a cookie; ignored for everyone else. */
+export const VIEW_AS_COOKIE = "view_as";
+export const VIEW_AS_TIERS = ["premium", "trial", "free"] as const;
+export type ViewAs = (typeof VIEW_AS_TIERS)[number];
+
+export async function viewAsOf(u: User | null): Promise<ViewAs | null> {
+  if (!isAdmin(u)) return null;
+  const v = (await cookies()).get(VIEW_AS_COOKIE)?.value;
+  return (VIEW_AS_TIERS as readonly string[]).includes(v ?? "") ? (v as ViewAs) : null;
+}
+
+/** The tier the site treats this visitor as: their real one, or the one an admin chose to view as. */
+export async function effectiveTier(u: User | null): Promise<Tier> {
+  return (await viewAsOf(u)) ?? tierOf(u);
+}
+
 export async function viewer() {
   const user = await currentUser();
-  const tier = tierOf(user);
+  const tier = await effectiveTier(user);
   return { user, tier, full: hasFullAccess(tier) };
 }
 
