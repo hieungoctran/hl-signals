@@ -4,7 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { ensureScoreTables, nextToScore, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
+import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
 const INFO_URL = "https://api.hyperliquid.xyz/info";
@@ -42,6 +42,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const db = openDb();
 ensureScoreTables(db);
+rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
 const SCORE_POOL = Number(process.env.HL_SCORE_POOL ?? 600);

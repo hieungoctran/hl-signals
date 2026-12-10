@@ -9,12 +9,16 @@
 // filter (profitable this month and all-time, not a bot) still decides who can be scored at all.
 // Each part becomes a 0–1 value, the weighted blend is ranked against every scored trader, and the score is
 // that rank × 100, so a score above 95 means the top 5%.
+// Few trades say little: only traders with MIN_TRADES or more are ranked, and the rank is scaled by
+// min(1, trades / CONFIDENT_TRADES), so 2 trades can't reach more than 10 and under 10 trades never reaches 95.
 import type { DatabaseSync } from "node:sqlite";
 
 const DAY = 86_400_000;
 export const SCORE_WINDOW_DAYS = 30;
 const HOLD_DAYS = 3;
 const FULL_TRADES = 50;           // this many closed trades counts as a full sample
+export const MIN_TRADES = 10;      // fewer closed trades in 30 days: not ranked against the others
+const CONFIDENT_TRADES = 20;       // from this many trades the score is not scaled down
 export const RESCORE_MS = 3 * DAY;
 
 export type Fill = { coin: string; px: string; sz: string; side: "A" | "B"; time: number; startPosition: string; closedPnl: string; fee: string; oid?: number };
@@ -108,12 +112,17 @@ export function parts(s: Stats, now = Date.now()) {
   };
 }
 
-/** Percentile rank of each value in [0,1]. */
-function rankOf(values: number[]): number[] {
-  const order = values.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
-  const out = new Array<number>(values.length);
-  order.forEach(([, i], r) => (out[i] = values.length > 1 ? r / (values.length - 1) : 1));
-  return out;
+/** Percentile of each value against the values at the reference indexes, in [0,1]. */
+function rankWithin(values: number[], ref: number[]): number[] {
+  const base = ref.map((i) => values[i]).sort((a, b) => a - b);
+  if (base.length < 2) return values.map(() => 1);
+  return values.map((v) => {
+    let lo = 0, hi = base.length; // count of base values below v, plus half of the ties
+    while (lo < hi) { const m = (lo + hi) >> 1; if (base[m] < v) lo = m + 1; else hi = m; }
+    let eq = lo; while (eq < base.length && base[eq] === v) eq++;
+    const below = lo + Math.max(0, eq - lo - 1);
+    return Math.min(1, below / (base.length - 1));
+  });
 }
 
 export function ensureScoreTables(db: DatabaseSync) {
@@ -163,11 +172,19 @@ export function rerank(db: DatabaseSync, now = Date.now()) {
     trades: r.trades, wins: r.wins, coins: r.coins, effCoins: r.eff_coins, held: r.held, heldShort: r.held_short,
     holdMedH: r.hold_med_h, activeDays: r.active_days, spanDays: r.span_days, firstAt: r.first_at,
   }, now));
-  const age = rankOf(ps.map((p) => p.ageDays));
-  const tr = rankOf(ps.map((p) => p.trades));
-  const as = rankOf(ps.map((p) => p.assets));
+  // Rank each part within the traders who have enough trades; the others are placed on that same scale.
+  const ranked = rows.map((r, i) => (r.trades >= MIN_TRADES ? i : -1)).filter((i) => i >= 0);
+  const ref = ranked.length >= 2 ? ranked : rows.map((_, i) => i);
+  const age = rankWithin(ps.map((p) => p.ageDays), ref);
+  const tr = rankWithin(ps.map((p) => p.trades), ref);
+  const as = rankWithin(ps.map((p) => p.assets), ref);
   const blend = ps.map((p, i) => ({ seniority: 0.5 * age[i] + 0.5 * p.regularity, trades: tr[i], assets: as[i], holding: p.holding }));
-  const total = rankOf(blend.map((b) => 0.25 * b.seniority + 0.35 * b.trades + 0.2 * b.assets + 0.2 * b.holding));
+  const raw = rankWithin(blend.map((b) => 0.25 * b.seniority + 0.35 * b.trades + 0.2 * b.assets + 0.2 * b.holding), ref);
+  const total = raw.map((v, i) => {
+    const t = rows[i].trades;
+    const scaled = v * Math.min(1, t / CONFIDENT_TRADES);
+    return t >= MIN_TRADES ? scaled : Math.min(scaled, 0.49);
+  });
   const upd = db.prepare("UPDATE trader_stats SET p_seniority=?, p_trades=?, p_assets=?, p_holding=?, score=? WHERE address=?");
   db.exec("BEGIN");
   try {
