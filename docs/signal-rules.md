@@ -164,11 +164,25 @@ Dữ liệu Alerts cũ đã được xoá khi chuyển sang bộ này (10/12/202
 | Trader được tính | chỉ **top 25% điểm cao** | tất cả |
 | Số trader đang giữ mã | ≥ 8 | ≥ 3 |
 | Đồng thuận có trọng số | ≥ 0.5 | ≥ 0.5 |
-| "Lệnh mới" cùng chiều | ≥ 2 trader mở hoặc đảo lệnh trong 24h qua, đồng thuận của nhóm này cùng chiều | như crypto |
+| "Lệnh mới" cùng chiều | ≥ 2 trader mở hoặc đảo lệnh trong **12h** qua, nhóm này đồng thuận **≥ 0.9** cùng chiều (gần như tất cả cùng một phía) | ≥ 2 trader trong 24h qua, nhóm này đồng thuận **≥ 0.5** cùng chiều |
+| Số lệnh cùng chiều mở cùng lúc | tối đa **5** | không giới hạn |
+| Cách vào | **chờ giá rẻ hơn trader** (xem dưới) | vào ngay |
 | Chốt lời / cắt lỗ | +0.5 / −1 × biến động ngày | +0.5 / −1 × biến động ngày |
-| Giữ tối đa | 72h, sau đó đóng ở giá thị trường | 72h |
+| Giữ tối đa | không giới hạn (bậc thang) | 72h |
 
 - Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc, và không mở lại trong vòng 12 giờ kể từ lệnh trước.
+- **Crypto chờ giá rẻ hơn trader (từ 10/12/2026).** Khi đủ điều kiện, chưa vào ngay mà chuyển sang Watching Pro Trade ("WAIT PRICE"):
+  - Giá chờ = giá vào trung bình (theo điểm) của nhóm trader vừa mở cùng chiều, lùi thêm **0.25 × biến động ngày** theo hướng bất lợi cho họ.
+  - Giá chạm giá chờ trong **12 giờ** thì vào lệnh; cắt lỗ và bậc thang tính từ giá vào này.
+  - Nếu trader đã lời **0.5 × biến động ngày** trước đó, hoặc hết 12 giờ, thì bỏ (state `dropped`, outcome `trader_profit` / `no_dip`), mã đó nghỉ 12 giờ. Nếu lúc có tín hiệu họ đã lời quá mức đó thì không chờ luôn.
+  - Người dùng free thấy mã đang chờ nhưng không thấy giá chờ.
+  - Backtest 30/11–10/12 (giữ 24h): vào ngay +4.89%/lệnh trên 20 lệnh; chờ 0.25 vol +6.45%/lệnh nhưng chỉ khớp 10/24 tín hiệu. Chờ sâu hơn (0.5–1 vol) gần như không khớp. Mẫu rất nhỏ (5 lệnh mỗi nửa): áp dụng live theo quyết định của chủ sản phẩm, theo dõi trong báo cáo hằng ngày.
+- **Siết lại ngày 10/12/2026.** Trước đó crypto chỉ cần nhóm "vừa mở" trong 24h nghiêng về một phía, và không giới hạn số lệnh cùng chiều (ở máy: 17 lệnh Short trên 17 mã trong 2 giờ, 12 lệnh chỉ có đúng 2 trader vừa mở). Backtest 30/11–10/12, giữ 24h, so với thị trường, chia hai nửa:
+  - Crypto cũ: 5.1 lệnh/ngày, đúng 88% / 40%, hơn thị trường −0.44% / +0.42% (không có lợi thế).
+  - Crypto mới (12h, đồng thuận ≥ 0.9): 2.0 lệnh/ngày, đúng 100% / 67%, hơn thị trường +1.12% / +2.12%.
+  - Tăng số trader vừa mở lên 3–4, chỉ tính trader top, hay đòi giá đã chạy đúng hướng đều **không** giúp.
+  - Stocks cũ: +0.56% / +2.28%; mới (đồng thuận nhóm vừa mở ≥ 0.5): +1.40% / +1.96%, 3.3 lệnh/ngày.
+  - Mẫu nhỏ (8–13 lần cược mỗi nửa, 10 ngày): cần xác nhận bằng kết quả live. Giới hạn 5 lệnh cùng chiều là quy tắc kiểm soát rủi ro, chưa backtest.
 - ★ Top trader (điểm ≥ 90 mở lệnh → Watching 24h) vẫn giữ nguyên.
 - Backtest 10 ngày: crypto đúng 100% / 76% ở hai nửa dữ liệu (cao hơn vào lệnh ngẫu nhiên khoảng 22 điểm %); stocks đúng 83% / 79% (cao hơn khoảng 12 điểm %).
 - **Theo dõi:** nếu sau khoảng 25 lệnh live mà tỉ lệ đúng dưới 70% hoặc lời trung bình âm, cần xem lại quy tắc.
@@ -202,6 +216,8 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | **Crypto chờ giá rẻ hơn trader**: giá chờ = giá vào của nhóm trader vừa mở lùi 0.25 vol, chờ tối đa 12h, bỏ nếu họ đã lời 0.5 vol | Theo quyết định của chủ sản phẩm; backtest lời/lệnh +4.9% → +6.5% nhưng chỉ khớp khoảng một nửa tín hiệu, mẫu nhỏ |
+| 2026-12-10 | **Siết điều kiện vào lệnh Alerts.** Crypto: "vừa mở" trong 12h (thay vì 24h), nhóm vừa mở đồng thuận ≥ 0.9, tối đa 5 lệnh cùng chiều. Stocks: nhóm vừa mở đồng thuận ≥ 0.5 | Quy tắc crypto cũ không hơn thị trường trong backtest (−0.44% / +0.42%); bản mới +1.12% / +2.12%, số lệnh giảm khoảng một nửa |
 | 2026-12-10 | **Chốt lời cả giỏ** khi tổng lệnh Alerts đang mở ≥ +3R; mã bị chốt giỏ không phải nghỉ, đủ điều kiện là vào lại. Worker quản lý lệnh Alerts mỗi 10 giây bằng giá từ luồng giao dịch real-time | Theo quyết định của chủ sản phẩm; chưa backtest, đang so sánh ẩn với `no_basket` |
 | 2026-12-10 | Thêm báo cáo Alerts hằng ngày (07:15 giờ VN, trang /app/report) và lưu bối cảnh lúc vào lệnh. Bảng Alerts có dòng tổng Profit % và R dưới Entry signals | Rút kinh nghiệm từ lệnh thật; quy tắc không đổi |
 | 2026-12-10 | Crypto trên Alerts chuyển sang **khóa lời bậc thang, không giới hạn thời gian**; stocks giữ chốt hết ở +0.5R | Theo quyết định của chủ sản phẩm, sau backtest |

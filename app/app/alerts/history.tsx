@@ -133,7 +133,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
           </table>
         </div>
         {pages > 1 && (
-          <div className="flex items-center justify-center gap-3 border-t border-line px-5 py-3 text-sm">
+          <div className="flex items-center justify-end gap-3 border-t border-line px-5 py-3 text-sm">
             <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)}
               className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">← Prev</button>
             <span className="num text-muted">Page {pg + 1} of {pages} · {pg * PAGE_SIZE + 1}–{Math.min((pg + 1) * PAGE_SIZE, shown.length)} of {shown.length}</span>

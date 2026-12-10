@@ -20,16 +20,26 @@ export function Stat({ label, value, mark, hint }: {
 }
 
 /** Card with an optional title row. */
-export function Panel({ title, right, children, className = "" }: {
+export function Panel({ title, right, children, className = "", brand = false }: {
   title?: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string;
+  /** Title on a brand-green block: full height of the bar, only as wide as the text. */
+  brand?: boolean;
 }) {
   return (
     <section className={`card overflow-hidden ${className}`}>
       {title && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {right}
-        </div>
+        brand ? (
+          // Green block the full height of the bar, only as wide as the title.
+          <div className="flex flex-wrap items-stretch justify-between border-b border-line">
+            <h2 className="flex items-center bg-brand px-5 py-3.5 text-sm font-semibold text-white">{title}</h2>
+            {right && <div className="flex items-center px-5 py-2">{right}</div>}
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+            <h2 className="text-sm font-semibold">{title}</h2>
+            {right}
+          </div>
+        )
       )}
       {children}
     </section>

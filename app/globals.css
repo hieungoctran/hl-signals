@@ -173,3 +173,5 @@ details[open] .faq-icon { transform: rotate(45deg); }
 .dark .coin-ink { color: color-mix(in oklab, var(--coin) 55%, white); }
 /* The Symbol cell holds name and Trade: clip it at its own edge so it never spills over the next column. */
 .board-sticky td:nth-child(2):not([colspan]) { overflow: hidden; }
+/* Under-table rows (totals): the held # and Symbol cells take the row's grey, not the body's white. */
+.board-sticky tfoot td:nth-child(-n+2):not([colspan]) { background: var(--color-surface-2); }

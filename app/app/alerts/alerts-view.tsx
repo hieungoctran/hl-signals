@@ -151,7 +151,7 @@ function BoardSection({ label, hint, n, children, after }: {
   const pages = Math.max(1, Math.ceil(rows.length / SECTION_ROWS));
   const pg = Math.min(page, pages - 1);
   return (
-    <Panel title={<>{label} <span className="font-normal text-muted">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
+    <Panel brand title={<>{label} <span className="font-normal text-white/80">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
       <div className="overflow-x-auto">
         <table className="board-sticky w-full min-w-[1150px] table-fixed text-sm sm:min-w-[1180px]">
           <BoardCols />
@@ -166,7 +166,7 @@ function BoardSection({ label, hint, n, children, after }: {
         </table>
       </div>
       {pages > 1 && (
-        <div className="flex items-center justify-center gap-3 border-t border-line px-5 py-3 text-sm">
+        <div className="flex items-center justify-end gap-3 border-t border-line px-5 py-3 text-sm">
           <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)}
             className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">← Prev</button>
           <span className="num text-muted">Page {pg + 1} of {pages}</span>
@@ -204,7 +204,7 @@ function TotalRow({ rows }: { rows: SetupRow[] }) {
   }
   const cls = (x: number) => (x >= 0 ? "text-long" : "text-short");
   return (
-    <tr className="border-t-2 border-line bg-surface-2/60 font-semibold">
+    <tr className="border-t-2 border-line bg-surface-2 font-semibold">
       <td className="px-2 py-2.5" />
       <td className="px-3 py-2.5 text-left text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</td>
       <td /><td /><td /><td /><td /><td /><td />
@@ -261,7 +261,14 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
   if (kind === "open") {
     status = <span className={`font-extrabold ${sideCls}`}>{long ? "▲" : "▼"} {sideText}</span>;
   } else if (kind === "watch") {
-    status = <span className="font-semibold italic text-muted">WAIT</span>;
+    // A crypto signal waiting to buy cheaper than the traders: its side, and how far the price still has to go.
+    const toGo = r.entry_lo && px ? r.side * (px / r.entry_lo - 1) : null;
+    status = r.entry_lo || r.params_id.startsWith("fresh:")
+      ? <span title="Entry once the price is better than the top traders' own entry">
+          <span className="font-semibold italic text-muted">WAIT PRICE</span> <span className={`text-[11px] font-bold ${sideCls}`}>{sideText}</span>
+          {toGo !== null && toGo > 0 && <span className="block text-[11px] text-muted">{pct(toGo, 1, false)} to go</span>}
+        </span>
+      : <span className="font-semibold italic text-muted">WAIT</span>;
   } else {
     const c = CLOSED[r.outcome ?? ""] ?? { label: (r.outcome ?? "CLOSED").toUpperCase(), cls: "text-muted" };
     status = <><span className={`font-bold ${c.cls}`}>{c.label}</span> <span className="text-[11px] text-muted">{sideText}</span></>;
@@ -280,7 +287,10 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
           <div className="text-[13px]">{status}</div>
         </div>
       </Td>
-      {kind === "watch" ? <><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td></> : <>
+      {kind === "watch" ? <>
+        <Td>{r.entry_lo ? <span title="Wait price: entry when the price gets here">{price(r.entry_lo)}</span>
+          : r.params_id.startsWith("fresh:") ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>}</Td>
+        <Td muted>—</Td><Td muted>—</Td></> : <>
         <Td><EntryPx v={r.entry} /></Td>
         <Td><span className="text-short">{price(r.stop)}</span></Td>
         <Td><span className="text-long">{price(r.target)}</span></Td>

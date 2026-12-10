@@ -23,7 +23,9 @@ export async function GET() {
   const open = data.open.filter(visible);
   const hidden = new Set(data.open.filter((r) => !visible(r)).map((r) => `${r.coin}|${r.side}`)).size;
   return Response.json({
+    // A crypto signal waiting for its dip: free users see that it waits, not the wait price.
     ...data, open, history: data.history.filter(visible), stats: [],
+    watching: data.watching.map((r) => (r.params_id.startsWith("fresh:") ? { ...r, entry_lo: null, entry_hi: null, crowd_entry: null } : r)),
     gate: { tier, full, locked: { open: hidden } } satisfies Gate,
   });
 }
