@@ -154,7 +154,7 @@ export function openDb(): DatabaseSync {
       crowd_entry REAL, crowd INTEGER, underwater REAL, adders INTEGER, cutters INTEGER,
       hi REAL, lo REAL,                 -- price range seen since entry
       closed_at INTEGER, exit_px REAL,
-      outcome TEXT,                     -- hit_target | hit_stop | expired | dropped: <reason>
+      outcome TEXT,                     -- hit_target | hit_stop | expired | closed_early | dropped: <reason>
       ret REAL, ret_1h REAL, ret_4h REAL, ret_24h REAL
     );
     CREATE INDEX IF NOT EXISTS idx_setups_open ON setups(state, params_id, coin);

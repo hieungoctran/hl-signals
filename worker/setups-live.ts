@@ -5,6 +5,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { HORIZONS, marketOf, signedReturn } from "./signals.ts";
 import { checkExit, setupId, SHADOW_SETUP_PARAMS, step, type CoinState, type SetupParams, type TradePlan } from "./setups.ts";
 
+/** Open trades with a wider reward than this are closed at the market (targets are capped at 3R or less now). */
+const MAX_OPEN_RR = 3;
+
 const HOUR = 3_600_000;
 
 export type Pos = { address: string; coin: string; szi: number; entry_px: number | null; upnl: number | null; score: number };
@@ -132,6 +135,10 @@ export function updateSetups(db: DatabaseSync, tx: (fn: () => void) => void, log
             const exit = o === "hit_target" ? plan.target : plan.stop;
             close.run(now, exit, o, signedReturn(row.side, plan.entry, exit), row.id);
             log(`${tag} ${o.replace("_", " ")} (${(signedReturn(row.side, plan.entry, exit) * 100).toFixed(1)}%)`);
+          } else if (plan.rr > MAX_OPEN_RR) {
+            // Opened before targets were capped: too far-fetched to keep, so close it at the market.
+            close.run(now, px, "closed_early", signedReturn(row.side, plan.entry, px), row.id);
+            log(`${tag} closed early, R:R ${plan.rr.toFixed(1)} (${(signedReturn(row.side, plan.entry, px) * 100).toFixed(1)}%)`);
           } else if (now - row.entry_at! > p.expiryH * HOUR) {
             close.run(now, px, "expired", signedReturn(row.side, plan.entry, px), row.id);
             log(`${tag} expired (${(signedReturn(row.side, plan.entry, px) * 100).toFixed(1)}%)`);
