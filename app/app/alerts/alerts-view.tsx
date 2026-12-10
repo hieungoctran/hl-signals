@@ -173,10 +173,11 @@ function TotalRow({ rows }: { rows: SetupRow[] }) {
     <tr className="border-t-2 border-line bg-surface-2/60 font-semibold">
       <td className="px-2 py-2.5" />
       <td className="px-3 py-2.5 text-left text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</td>
-      <td /><td /><td /><td /><td /><td />
-      <Td><span className={cls(rSum)} title="Sum of each open trade's profit in R">{rSum >= 0 ? "+" : ""}{rSum.toFixed(2)}R</span></Td>
+      <td /><td /><td /><td /><td /><td /><td />
       <Td><span className={cls(pctSum)} title="Sum of each open trade's profit %">{pct(pctSum, 1)}</span></Td>
-      <td />
+      <td className="num px-3 py-2.5 text-left whitespace-nowrap">
+        <span className={cls(rSum)} title="Sum of each open trade's profit in R">{rSum >= 0 ? "+" : ""}{rSum.toFixed(2)}R</span>
+      </td>
     </tr>
   );
 }
