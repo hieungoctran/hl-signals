@@ -62,6 +62,11 @@ export default function CoinPage() {
           <p className="num text-sm text-muted mt-1">
             {price(data.price?.mark_px)} <span>{pct(chg)} 24h</span> · funding {pct(data.price?.funding, 4)}/h
           </p>
+          <a href={`https://app.hyperliquid.xyz/trade/${decodeURIComponent(coin)}`} target="_blank" rel="noopener noreferrer"
+            className="btn btn-brand btn-sm mt-3 inline-flex items-center gap-1.5">
+            Trade {name} on Hyperliquid
+            <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M8 7h9v9" /></svg>
+          </a>
         </div>
         <div className="flex items-center gap-3">
           <BiasMeter bias={bias} traders={nLong + nShort} />

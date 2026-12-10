@@ -27,7 +27,16 @@ export function AdminUsers() {
     load();
   };
 
+  const capTrials = async () => {
+    if (!confirm("Shorten every trial longer than 7 days to 7 days from that account's signup? Accounts already past day 7 drop to Free right away. This can't be undone.")) return;
+    const r = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cap_trials" }) });
+    const j = await r.json();
+    setMsg(r.ok ? `Trial set to 7 days for ${j.changed} account${j.changed === 1 ? "" : "s"}` : `Error: ${j.error}`);
+    load();
+  };
+
   if (!users) return <Notice>Loading…</Notice>;
+  const longTrials = users.filter((u) => u.trial_ends_at - u.created_at > 7 * 86_400_000 + 60_000).length;
   const shown = users.filter((u) => (u.username + u.email).toLowerCase().includes(q.toLowerCase()));
   const count = (t: U["tier"]) => users.filter((u) => u.tier === t).length;
 
@@ -38,7 +47,12 @@ export function AdminUsers() {
           <h1 className="text-3xl font-extrabold tracking-tight">Users</h1>
           <p className="text-sm text-muted">{users.length} accounts · {count("premium")} Premium · {count("trial")} on trial · {count("free")} Free</p>
         </div>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search username or email" className="input w-64" />
+        <div className="flex items-center gap-2">
+          {longTrials > 0 && (
+            <button onClick={capTrials} className="btn btn-ghost btn-sm">Set 7-day trial for {longTrials} older account{longTrials === 1 ? "" : "s"}</button>
+          )}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search username or email" className="input w-64" />
+        </div>
       </div>
       {msg && <p className="rounded-lg bg-brand-soft px-4 py-2 text-sm text-brand">{msg}</p>}
       <section className="card overflow-x-auto">

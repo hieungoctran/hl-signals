@@ -5,7 +5,7 @@ import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
 import { ago, pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
-import { group, minute, setting } from "./shared";
+import { group, minute } from "./shared";
 import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[] };
@@ -105,11 +105,10 @@ export function AlertsView() {
       {/* Everything else, out of the way */}
       <details className="group">
         <summary className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-fg">
-          <span className="transition group-open:rotate-90">▸</span> Full history &amp; track record
+          <span className="transition group-open:rotate-90">▸</span> Full signal history
         </summary>
         <div className="mt-4 space-y-6">
           <SignalHistory rows={data.history} now={now} />
-          <SettingsTable stats={data.stats} />
         </div>
       </details>
     </div>
@@ -180,34 +179,5 @@ function BoardRow({ r, now, kind }: { r: SetupRow; now: number; kind: "open" | "
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}
       </Td>
     </tr>
-  );
-}
-
-function SettingsTable({ stats }: { stats: SetupStats[] }) {
-  return (
-    <section className="card overflow-hidden">
-      <h2 className="border-b border-line px-5 py-3.5 text-sm font-semibold">Track record by setting</h2>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead><tr><Th left>Setting</Th><Th>Watched</Th><Th>Entries</Th><Th>Closed</Th><Th>Target hit</Th><Th>Stopped</Th><Th>Win</Th><Th>Avg / trade</Th><Th>24h win</Th><Th>24h avg</Th></tr></thead>
-          <tbody>
-            {stats.map((s) => (
-              <tr key={s.params_id} className="border-t border-line">
-                <Td><span className="font-mono text-xs">{setting(s.params_id)}</span></Td>
-                <Td>{s.watched}</Td>
-                <Td>{s.entries}</Td>
-                <Td>{s.closed}</Td>
-                <Td>{s.closed ? pct(s.target / s.closed, 0, false) : "—"}</Td>
-                <Td>{s.closed ? pct(s.stop / s.closed, 0, false) : "—"}</Td>
-                <Td>{s.closed ? pct(s.wins / s.closed, 0, false) : "—"}</Td>
-                <Td>{pct(s.avg_ret)}</Td>
-                <Td>{s.n24 ? pct(s.w24 / s.n24, 0, false) : "—"}</Td>
-                <Td>{pct(s.avg24)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
   );
 }

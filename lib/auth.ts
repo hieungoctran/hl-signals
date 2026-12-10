@@ -221,3 +221,10 @@ export function grantPremium(username: string, days: number): User | null {
   d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
   return getUserById(u.id);
 }
+
+/** Cap every account's trial at TRIAL_DAYS from signup (never lengthens one). Returns how many changed. */
+export function capTrials(): number {
+  const r = usersDb().prepare("UPDATE users SET trial_ends_at = created_at + ? WHERE trial_ends_at > created_at + ?")
+    .run(TRIAL_DAYS * DAY, TRIAL_DAYS * DAY);
+  return Number(r.changes);
+}
