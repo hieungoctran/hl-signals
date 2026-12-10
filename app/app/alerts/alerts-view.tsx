@@ -108,7 +108,7 @@ export function AlertsView() {
               {open.length > 0 && <TotalRow rows={open} />}
               {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
 
-              <GroupHead label="Watching" n={watching.length + stars.length} />
+              <GroupHead label="Watching Pro Trade" n={watching.length + stars.length} />
               {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
               {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
               {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
