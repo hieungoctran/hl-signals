@@ -133,13 +133,10 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
   const long = setup ? setup.r.side > 0 : false;
 
   let status: React.ReactNode = <span className="font-semibold italic text-muted">DO NOTHING</span>;
-  let note = c ? `${c.long_count} top traders long / ${c.short_count} short · consensus ${c.bias >= 0 ? "+" : ""}${Math.round(c.bias * 100)}` : "No top trader holds it right now";
   if (setup?.kind === "open") {
     status = <span className={`font-extrabold ${long ? "text-long" : "text-short"}`}>{long ? "▲ LONG" : "▼ SHORT"}</span>;
-    note = "Entry signal — see the top of the board";
   } else if (setup?.kind === "watch") {
     status = <span className="font-semibold italic text-muted">WAIT</span>;
-    note = `${setup.r.crowd} traders ${long ? "long" : "short"}, ${pct(setup.r.underwater, 0, false)} losing — waiting for them to hold or add`;
   }
 
   return (
@@ -155,7 +152,6 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
       <Td>
         <div className="text-left">
           <div className="text-[13px]">{status}</div>
-          <div className="max-w-[340px] truncate text-[11px] text-muted" title={note}>{note}</div>
         </div>
       </Td>
       <Td><span className="text-muted">—</span></Td>

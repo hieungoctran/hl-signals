@@ -3,7 +3,7 @@ import { useLive } from "@/components/live";
 import { Notice, Td, Th } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
-import { ago, pct, price } from "@/lib/format";
+import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
 import { group, minute } from "./shared";
 import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
@@ -88,15 +88,15 @@ export function AlertsView() {
               </>}
               <GroupHead label="Entry signals" n={open.length} />
               {open.length === 0 && <EmptyRow text="No entry right now — you'll get a notification when one triggers." />}
-              {open.map((r) => <BoardRow key={r.id} r={r} now={now} kind="open" />)}
+              {open.map((r) => <BoardRow key={r.id} r={r} kind="open" />)}
 
               <GroupHead label="Watching" n={watching.length} />
               {watching.length === 0 && <EmptyRow text="Nothing on watch." />}
-              {watching.map((r) => <BoardRow key={r.id} r={r} now={now} kind="watch" />)}
+              {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" />)}
 
               <GroupHead label="Closed · last 24h" n={closed.length} />
               {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
-              {closed.map((r) => <BoardRow key={r.id} r={r} now={now} kind="closed" />)}
+              {closed.map((r) => <BoardRow key={r.id} r={r} kind="closed" />)}
             </tbody>
           </table>
         </div>
@@ -129,7 +129,7 @@ function EmptyRow({ text }: { text: string }) {
   return <tr className="border-t border-line"><td colSpan={7} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
 }
 
-function BoardRow({ r, now, kind }: { r: SetupRow; now: number; kind: "open" | "watch" | "closed" }) {
+function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" }) {
   const long = r.side > 0;
   const px = r.mark_px;
   const day = px && r.prev_day_px ? px / r.prev_day_px - 1 : null;
@@ -138,17 +138,13 @@ function BoardRow({ r, now, kind }: { r: SetupRow; now: number; kind: "open" | "
   const sideCls = long ? "text-long" : "text-short";
 
   let status: React.ReactNode;
-  let note: string;
   if (kind === "open") {
     status = <span className={`font-extrabold ${sideCls}`}>{long ? "▲" : "▼"} {sideText}</span>;
-    note = `Entered ${ago(r.entry_at, now)} · ${r.crowd} traders ${long ? "long" : "short"}, ${pct(r.underwater, 0, false)} losing, ${r.adders} added / ${r.cutters} cut`;
   } else if (kind === "watch") {
     status = <span className="font-semibold italic text-muted">WAIT</span>;
-    note = `${r.crowd} traders ${long ? "long" : "short"}, ${pct(r.underwater, 0, false)} losing — waiting for them to hold or add`;
   } else {
     const c = CLOSED[r.outcome ?? ""] ?? { label: (r.outcome ?? "CLOSED").toUpperCase(), cls: "text-muted" };
-    status = <span className={`font-bold ${c.cls}`}>{c.label}</span>;
-    note = `${sideText} · closed ${ago(r.closed_at, now)}`;
+    status = <><span className={`font-bold ${c.cls}`}>{c.label}</span> <span className="text-[11px] text-muted">{sideText}</span></>;
   }
 
   return (
@@ -161,7 +157,6 @@ function BoardRow({ r, now, kind }: { r: SetupRow; now: number; kind: "open" | "
       <Td>
         <div className="text-left">
           <div className="text-[13px]">{status}</div>
-          <div className="max-w-[340px] truncate text-[11px] text-muted" title={note}>{note}</div>
         </div>
       </Td>
       <Td>{kind === "watch" || !r.rr ? <span className="text-muted">—</span> : <span className="whitespace-nowrap">R:R {r.rr.toFixed(1)}</span>}</Td>
