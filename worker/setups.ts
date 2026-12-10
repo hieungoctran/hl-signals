@@ -17,14 +17,18 @@ export type SetupParams = {
   lowH: number;         // window for the recent extreme (stop reference)
   stopBufK: number;     // stop buffer beyond the extreme, × daily volatility
   minRR: number;        // reward/risk to the target
+  targetFrac: number;   // target sits this far from price to the crowd's avg entry (1 = their break-even)
+  maxRR: number;        // ...but never more than this many R away (0 = no cap)
   expiryH: number;      // a trade that hits neither target nor stop is closed after this
   watchH: number;       // drop a "watching" setup that never triggers after this
 };
 
 // Best settings in the first backtest (7 days, in-sample) — still being proven live.
+// Target: 85% of the way to the crowd's break-even, capped where 90% of top traders' profit-taking
+// had already happened (Dec 2026 fills: crypto ~3.3R, stocks ~2.7R; rounded down).
 export const LIVE_SETUP_PARAMS: Record<Market, SetupParams> = {
-  crypto: { minTraders: 5, minBias: 0.5, dipK: 0.25, minUnder: 0.5, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, expiryH: 48, watchH: 24 },
-  stocks: { minTraders: 3, minBias: 0.5, dipK: 0.25, minUnder: 0.7, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, expiryH: 48, watchH: 24 },
+  crypto: { minTraders: 5, minBias: 0.5, dipK: 0.25, minUnder: 0.5, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 3, expiryH: 48, watchH: 24 },
+  stocks: { minTraders: 3, minBias: 0.5, dipK: 0.25, minUnder: 0.7, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 2.5, expiryH: 48, watchH: 24 },
 };
 
 /** Settings scored side by side in the background, to compare on real data. */
@@ -77,8 +81,10 @@ export function tradePlan(s: CoinState, p: SetupParams): TradePlan | null {
   if (s.crowdEntry === null) return null;
   const buf = p.stopBufK * s.volDaily * s.px;
   const stop = s.extreme - s.side * buf;
-  const target = s.crowdEntry;
+  // Short of the crowd's break-even: price often stalls just before it, as they close at cost.
   const risk = s.side * (s.px - stop);
+  let target = s.px + p.targetFrac * (s.crowdEntry - s.px);
+  if (p.maxRR > 0 && risk > 0 && s.side * (target - s.px) > p.maxRR * risk) target = s.px + s.side * p.maxRR * risk;
   const reward = s.side * (target - s.px);
   if (risk <= 0 || reward <= 0) return null;
   const add = s.addPx ?? s.px;

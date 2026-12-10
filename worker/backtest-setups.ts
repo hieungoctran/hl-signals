@@ -189,6 +189,12 @@ export function replaySetups(db: DatabaseSync, hours: number[], now: number, log
       for (const dipK of [0.25, 0.5, 1])
         for (const minUnder of [0.5, 0.7])
           for (const reactH of [3, 6]) grid.push({ market, p: { ...base, minTraders, dipK, minUnder, reactH } });
+    // Where to put the target, on the live settings: the crowd's break-even, 85% of the way, capped in R.
+    for (const targetFrac of [1, 0.85])
+      for (const maxRR of [0, 2, 2.5, 3, 4]) {
+        if (targetFrac === base.targetFrac && maxRR === base.maxRR) continue;
+        grid.push({ market, p: { ...base, targetFrac, maxRR } });
+      }
   }
 
   const batch = Date.now();
@@ -250,7 +256,7 @@ export function replaySetups(db: DatabaseSync, hours: number[], now: number, log
     const with24 = trades.filter((x) => x.ret24 !== null);
     const rate = (n: number, d: number) => (d ? n / d : null);
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null);
-    const id = setupId(market, p);
+    const id = `${setupId(market, p)}:t${p.targetFrac}:c${p.maxRR}`;
     const stats = {
       target: rate(closed.filter((x) => x.outcome === "hit_target").length, closed.length),
       stop: rate(closed.filter((x) => x.outcome === "hit_stop").length, closed.length),
@@ -270,7 +276,7 @@ export function replaySetups(db: DatabaseSync, hours: number[], now: number, log
     const pct = (v: number | null) => (v === null ? "   —  " : `${(v * 100).toFixed(1).padStart(5)}%`);
     rows.push({
       id, avg: stats.avgRet ?? -1,
-      line: `${market.padEnd(6)} min${String(p.minTraders).padStart(2)} dip${String(p.dipK).padEnd(4)} under${p.minUnder} react${p.reactH}h: ` +
+      line: `${market.padEnd(6)} min${String(p.minTraders).padStart(2)} dip${String(p.dipK).padEnd(4)} under${p.minUnder} react${p.reactH}h t${p.targetFrac} cap${p.maxRR}: ` +
         `${String(trades.length).padStart(3)} trades (${closed.length} closed) target ${pct(stats.target)} stop ${pct(stats.stop)} ` +
         `win ${pct(stats.win)} avg/trade ${pct(stats.avgRet)} RR ${(stats.avgRR ?? 0).toFixed(1)} | 24h win ${pct(stats.win24)} avg ${pct(stats.avg24)} ` +
         `| crowd-anytime 24h win ${pct(rate(crowdWins, crowdN))} avg ${pct(crowdN ? crowdSum / crowdN : null)} | market up ${pct(rate(up, upN))}`,

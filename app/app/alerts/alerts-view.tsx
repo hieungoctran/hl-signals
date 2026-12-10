@@ -5,6 +5,7 @@ import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
+import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
 import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
@@ -77,7 +78,7 @@ export function AlertsView() {
             <thead>
               <tr className="border-b border-line">
                 <Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th><Th>Setup</Th>
-                <Th>Entry / Stop / Target</Th><Th>Profit %</Th>
+                <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>Profit %</Th><Th left>Risk Management</Th>
               </tr>
             </thead>
             <tbody>
@@ -119,7 +120,7 @@ export function AlertsView() {
 function GroupHead({ label, n }: { label: string; n: number }) {
   return (
     <tr className="border-t border-line bg-surface-2">
-      <td colSpan={7} className="px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+      <td colSpan={10} className="px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
         {label} · {n}
       </td>
     </tr>
@@ -127,7 +128,7 @@ function GroupHead({ label, n }: { label: string; n: number }) {
 }
 
 function EmptyRow({ text }: { text: string }) {
-  return <tr className="border-t border-line"><td colSpan={7} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
+  return <tr className="border-t border-line"><td colSpan={10} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
 }
 
 function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" }) {
@@ -161,19 +162,37 @@ function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" 
         </div>
       </Td>
       <Td>{kind === "watch" || !r.rr ? <span className="text-muted">—</span> : <span className="whitespace-nowrap">R:R {r.rr.toFixed(1)}</span>}</Td>
-      <Td>
-        {kind === "watch" ? <span className="text-muted">—</span> : (
-          <span className="num whitespace-nowrap text-xs">
-            <span className="text-muted">E</span> {price(r.entry)} <span className="text-muted">·</span>{" "}
-            <span className="text-short">SL {price(r.stop)}</span> <span className="text-muted">·</span>{" "}
-            <span className="text-long">TP {price(r.target)}</span>
-          </span>
-        )}
-      </Td>
+      {kind === "watch" ? <><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td></> : <>
+        <Td>{price(r.entry)}</Td>
+        <Td><span className="text-short">{price(r.stop)}</span></Td>
+        <Td><span className="text-long">{price(r.target)}</span></Td>
+      </>}
       <Td>
         {profit === null || profit === undefined ? <span className="text-muted">—</span>
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}
       </Td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        {kind === "open" && r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} />
+          : <span className="text-muted">—</span>}
+      </td>
     </tr>
+  );
+}
+
+const TONE: Record<RiskTone, string> = {
+  danger: "bg-short/10 text-short",
+  hold: "bg-surface-2 text-muted",
+  protect: "bg-warn-bg text-warn-fg",
+  profit: "bg-long/10 text-long",
+};
+
+/** Where the trade is in R, and what to do about it now; the full reason on hover. */
+function RiskCell({ a }: { a: RiskAdvice | null }) {
+  if (!a) return <span className="text-muted">—</span>;
+  return (
+    <span className="flex items-center gap-2" title={a.detail}>
+      <span className={`num w-12 text-right text-xs font-semibold ${a.r >= 0 ? "text-long" : "text-short"}`}>{a.r >= 0 ? "+" : ""}{a.r.toFixed(1)}R</span>
+      <span className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${TONE[a.tone]}`}>{a.action}</span>
+    </span>
   );
 }

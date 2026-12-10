@@ -159,6 +159,9 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
       <Td><span className="text-muted">—</span></Td>
       <Td><span className="text-muted">—</span></Td>
       <Td><span className="text-muted">—</span></Td>
+      <Td><span className="text-muted">—</span></Td>
+      <Td><span className="text-muted">—</span></Td>
+      <td className="px-3 py-2.5 text-muted">—</td>
     </tr>
   );
 }
