@@ -18,9 +18,11 @@ export function TradersView() {
           <h1 className="text-3xl font-extrabold tracking-tight">Top traders we follow</h1>
           <p className="text-sm text-muted mt-1 max-w-2xl">
             Picked from the Hyperliquid leaderboard: profitable this month and all-time, at least $50K account,
-            and not a market-making bot (very high volume vs. account size). Ranked by a blend of 30-day ROI,
-            30-day PnL, all-time PnL and 7-day ROI. Rows marked S are extra wallets that pass the same filter and
-            actively trade US stocks. List refreshes every 6 hours (last {ago(data.status.leaderboardAt, now)}).
+            and not a market-making bot. The score (0–100) rates how they trade over the last 30 days, never how much
+            money they move: seniority and regularity, number of trades × win rate, how many assets they trade, and
+            how often they close within 3 days. 95+ is the top 5%; when one of them opens a position, the coin goes on
+            the Alerts watch list. Traders not scored yet show — and keep their old leaderboard rank until scored. Rows marked S actively trade US stocks.
+            List refreshes every 6 hours (last {ago(data.status.leaderboardAt, now)}).
           </p>
         </div>
         <LiveDot at={data.status.lastCycleAt} now={now} />
@@ -38,6 +40,11 @@ export function TradersView() {
               <Th>ROI 7d</Th>
               <Th>PnL all-time</Th>
               <Th>Score</Th>
+              <Th>Trades 30d</Th>
+              <Th>Win rate</Th>
+              <Th>Assets</Th>
+              <Th>Closed ≤3d</Th>
+              <Th>Trading since</Th>
               <Th>Positions</Th>
               <Th>Stocks</Th>
               <Th left>Book: long vs short $</Th>
@@ -55,7 +62,14 @@ export function TradersView() {
                 <Td>{pct(t.roi_month)}</Td>
                 <Td>{pct(t.roi_week)}</Td>
                 <Td>{signedUsd(t.pnl_all)}</Td>
-                <Td>{(t.score * 100).toFixed(0)}</Td>
+                <Td>{t.fill_score === null || t.fill_score === undefined
+                  ? <span className="text-muted" title="Not scored from trades yet">—</span>
+                  : <span className={`font-semibold ${t.fill_score >= 0.95 ? "text-violet-fg" : ""}`}>{t.fill_score >= 0.95 ? "★ " : ""}{(t.fill_score * 100).toFixed(0)}</span>}</Td>
+                <Td muted={!t.st_trades}>{t.st_trades ?? "—"}</Td>
+                <Td>{t.st_trades ? pct((t.st_wins ?? 0) / t.st_trades, 0, false) : "—"}</Td>
+                <Td muted={!t.st_coins}>{t.st_coins ?? "—"}</Td>
+                <Td>{t.st_held ? pct((t.st_held_short ?? 0) / t.st_held, 0, false) : "—"}</Td>
+                <Td muted>{t.st_first_at ? new Date(t.st_first_at).toLocaleDateString([], { month: "short", year: "numeric" }) : "—"}</Td>
                 <Td>{t.open_positions}</Td>
                 <Td muted={!t.stock_positions}>{t.stock_positions || "—"}</Td>
                 <td className="px-3 py-2 min-w-44">

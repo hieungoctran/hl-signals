@@ -4,6 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
+import { ensureScoreTables, nextToScore, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
 const INFO_URL = "https://api.hyperliquid.xyz/info";
@@ -40,6 +41,12 @@ const MIN_SEEN_TRADE_NTL = 1_000; // stock trades smaller than this don't count 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const db = openDb();
+ensureScoreTables(db);
+// Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
+const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
+const SCORE_POOL = Number(process.env.HL_SCORE_POOL ?? 600);
+// Star watch (a trader above 95 opens a position) only once enough traders are scored for 95 to mean top 5%.
+const STAR_MIN_SCORED = 100;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -100,6 +107,7 @@ type Candidate = {
   pnlDay: number; pnlWeek: number; pnlMonth: number; pnlAll: number;
   roiDay: number; roiWeek: number; roiMonth: number; roiAll: number;
   vlmMonth: number; score: number;
+  prelim: number;   // ROI-only rank, used until the trader has a score from their fills
 };
 
 /** Every leaderboard wallet that passes the quality filter, best score first. */
@@ -138,18 +146,27 @@ async function loadCandidates() {
       t.vlmMonth > 0 && t.vlmMonth / t.av <= MAX_TURNOVER,
     );
 
-  // Score: blend of recent return, recent profit, long-run profit and this week's form.
+  // Stopgap until a trader is scored from their own trades (trader-score.ts): the old leaderboard blend, so the
+  // followed list doesn't churn while scores fill in. It only orders who gets scored first and the unscored.
   const pRoiM = percentiles(passing.map((t) => t.roiMonth));
   const pPnlM = percentiles(passing.map((t) => t.pnlMonth));
   const pPnlA = percentiles(passing.map((t) => t.pnlAll));
   const pRoiW = percentiles(passing.map((t) => t.roiWeek));
   candidates = passing
-    .map((t, i) => ({ ...t, score: 0.35 * pRoiM[i] + 0.25 * pPnlM[i] + 0.25 * pPnlA[i] + 0.15 * pRoiW[i] }))
-    .sort((a, b) => b.score - a.score);
+    .map((t, i) => ({ ...t, prelim: 0.35 * pRoiM[i] + 0.25 * pPnlM[i] + 0.25 * pPnlA[i] + 0.15 * pRoiW[i], score: 0 }))
+    .sort((a, b) => b.prelim - a.prelim);
+  rescoreCandidates();
 
   setMeta("leaderboard_at", Date.now());
   setMeta("leaderboard_candidates", candidates.length);
   log(`leaderboard: ${rows.length} rows, ${candidates.length} pass filters`);
+}
+
+/** Score = the trader's score from their fills (0–1); unscored traders get half their stopgap rank meanwhile. */
+function rescoreCandidates() {
+  const scores = scoreOf(db);
+  for (const t of candidates) t.score = scores.get(t.address) ?? 0.5 * t.prelim;
+  candidates.sort((a, b) => b.score - a.score);
 }
 
 /**
@@ -158,6 +175,7 @@ async function loadCandidates() {
  */
 function selectTraders(): number {
   const now = Date.now();
+  rescoreCandidates();
   // Wallets we polled and found empty (no perp or stock margin) make room for the next candidate.
   const empty = new Set(
     (db.prepare(`SELECT address FROM traders WHERE last_polled IS NOT NULL
@@ -593,6 +611,7 @@ async function main() {
   let jobs: Job[] = [];
   let next = 0;
   let sweeps = 0;
+  let starSince = Date.now();
 
   for (;;) {
     if (Date.now() - lastLb > LEADERBOARD_REFRESH_MS) {
@@ -660,6 +679,21 @@ async function main() {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
     } catch (e) { log("setups failed:", (e as Error).message); }
+    // Score a trader or two from their fills, and watch coins that a 95+ trader just opened.
+    try {
+      const pool = [...candidates].sort((a, b) => b.prelim - a.prelim).slice(0, SCORE_POOL).map((t) => t.address);
+      for (const address of nextToScore(db, pool, SCORE_PER_ROUND)) {
+        const n = await scoreTrader(db, info, address, async () => { await sleep(requestGap); });
+        log(`score ${address.slice(0, 10)}: ${n} fills`);
+      }
+      const scored = (db.prepare("SELECT COUNT(*) n FROM trader_stats").get() as { n: number }).n;
+      const checkAt = Date.now();
+      if (scored >= STAR_MIN_SCORED) {
+        const opened = updateStarWatch(db, starSince, checkAt);
+        if (opened) log(`star watch: ${opened} new position(s) from 95+ traders`);
+      }
+      starSince = checkAt;
+    } catch (e) { log("trader score failed:", (e as Error).message); }
     if (++cycle % 100 === 0) prune();
     const ms = Date.now() - started;
     const tracked = (db.prepare("SELECT COUNT(*) n FROM traders WHERE active=1").get() as { n: number }).n;

@@ -2,7 +2,7 @@
 import { useLive } from "@/components/live";
 import { Notice, Td, Th } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
-import type { SetupRow, SetupStats, Status } from "@/lib/queries";
+import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
 import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
@@ -11,7 +11,7 @@ import { group, minute } from "./shared";
 import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 import { UpgradeButton, type Gate } from "@/components/premium";
 
-type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; gate?: Gate };
+type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; stars?: StarRow[]; gate?: Gate };
 
 /** Free limits written on this page; the server trims the entries (FREE_LIMITS in lib/entitlements). */
 const FREE_WATCH = 3;
@@ -35,6 +35,10 @@ export function AlertsView() {
   const open = group(data.open, (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
   const openCoins = new Set(open.map((r) => r.coin));
   const watching = group(data.watching, (r) => `${r.coin}|${r.side}`).map((g) => g.row).filter((r) => !openCoins.has(r.coin));
+  // Coins a 95+ trader just opened, unless the board already shows them.
+  const shownCoins = new Set([...openCoins, ...watching.map((r) => r.coin)]);
+  const stars = (data.stars ?? []).filter((r) => !shownCoins.has(r.coin))
+    .filter((r, i, a) => a.findIndex((x) => x.coin === r.coin) === i);
   const closed = group(data.history.filter((r) => r.state === "closed" && (r.closed_at ?? 0) > now - DAY),
     (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
   const longs = open.filter((r) => r.side > 0).length;
@@ -66,7 +70,7 @@ export function AlertsView() {
           <span className="text-muted">|</span>
           <span>{closed.length} CLOSED 24H</span>
           <span className="text-muted">|</span>
-          <span>{watching.length} WATCH</span>
+          <span>{watching.length + stars.length} WATCH</span>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted">
           <span className="num flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5">
@@ -102,9 +106,10 @@ export function AlertsView() {
               {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
               {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
 
-              <GroupHead label="Watching" n={watching.length} />
-              {watching.length === 0 && <EmptyRow text="Nothing on watch." />}
+              <GroupHead label="Watching" n={watching.length + stars.length} />
+              {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
               {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
+              {stars.map((r) => <StarBoardRow key={`${r.coin}|${r.side}`} r={r} />)}
 
               <GroupHead label="Closed · last 24h" n={closed.length} />
               {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
@@ -153,6 +158,30 @@ function LockedRow({ n }: { n: number }) {
 
 function EmptyRow({ text }: { text: string }) {
   return <tr className="border-t border-line"><td colSpan={10} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
+}
+
+/** Watching because a trader scoring above 95 just opened it (not a defended-dip setup: no levels yet). */
+function StarBoardRow({ r }: { r: StarRow }) {
+  const long = r.side > 0;
+  const day = r.mark_px && r.prev_day_px ? r.mark_px / r.prev_day_px - 1 : null;
+  return (
+    <tr className="group border-t border-line hover:bg-surface-2/60">
+      <Td>
+        <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
+      </Td>
+      <Td>{price(r.mark_px)}</Td>
+      <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
+      <Td>
+        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring above 95 opened ${long ? "a long" : "a short"} here`}>
+          <span className="font-bold text-violet-fg">★ TOP TRADER</span>{" "}
+          <span className={`text-[11px] font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span>
+          <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
+        </div>
+      </Td>
+      <Td muted>—</Td><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td>
+      <td className="px-3 py-2.5 text-left text-muted">—</td>
+    </tr>
+  );
 }
 
 function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {

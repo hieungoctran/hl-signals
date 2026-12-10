@@ -62,6 +62,8 @@ export type PositionRow = {
 
 export type TraderRow = {
   address: string;
+  fill_score?: number | null; st_trades?: number | null; st_wins?: number | null; st_coins?: number | null;
+  st_held?: number | null; st_held_short?: number | null; st_first_at?: number | null; st_active_days?: number | null;
   display_name: string | null;
   account_value: number | null;
   lb_account_value: number;
@@ -184,14 +186,20 @@ export function getCoin(coin: string, opts: { days?: number; eventsBefore?: numb
   return { status, coin, price: price ?? null, positions, history, events };
 }
 
+/** Fill-based score parts (worker/trader-score.ts), when the trader has been scored. */
+const STATS_COLS = `st.score fill_score, st.trades st_trades, st.wins st_wins, st.coins st_coins, st.held st_held,
+  st.held_short st_held_short, st.first_at st_first_at, st.active_days st_active_days`;
+const hasStats = () => !!one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'trader_stats'")?.n;
+
 export function getTraders() {
   const status = getStatus();
   if (!getDb()) return { status, traders: [] as TraderRow[] };
+  const stats = hasStats();
   const traders = all<TraderRow>(`
-    SELECT t.*, COUNT(p.coin) open_positions, COALESCE(SUM(p.coin LIKE 'xyz:%'), 0) stock_positions,
+    SELECT t.*, ${stats ? STATS_COLS : "NULL fill_score"}, COUNT(p.coin) open_positions, COALESCE(SUM(p.coin LIKE 'xyz:%'), 0) stock_positions,
       COALESCE(SUM(CASE WHEN p.szi > 0 THEN p.position_value END), 0) long_ntl,
       COALESCE(SUM(CASE WHEN p.szi < 0 THEN p.position_value END), 0) short_ntl
-    FROM traders t LEFT JOIN positions p ON p.address = t.address
+    FROM traders t LEFT JOIN positions p ON p.address = t.address ${stats ? "LEFT JOIN trader_stats st ON st.address = t.address" : ""}
     WHERE t.active = 1 GROUP BY t.address ORDER BY t.rank IS NULL, t.rank, t.score DESC`);
   return { status, traders };
 }
@@ -300,10 +308,23 @@ export type SetupStats = {
 /** The rule set users see; the other variants keep running in the background for comparison only. */
 const LIVE_SETUP_IDS = (["crypto", "stocks"] as const).map((m) => setupId(m, LIVE_SETUP_PARAMS[m]));
 
+/** A coin a 95+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
+export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null;
+  mark_px: number | null; prev_day_px: number | null };
+
+function getStars(): StarRow[] {
+  const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'star_watch'");
+  if (!has?.n) return [];
+  return all<StarRow>(`SELECT w.coin, w.side, COUNT(DISTINCT w.address) traders, MAX(w.score) score, MIN(w.at) at,
+      MIN(w.px) px, pr.mark_px, pr.prev_day_px
+    FROM star_watch w LEFT JOIN prices pr ON pr.coin = w.coin
+    WHERE w.ended_at IS NULL GROUP BY w.coin, w.side ORDER BY MAX(w.at) DESC`);
+}
+
 export function getSetups() {
   if (!getDb()) return null;
   const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'setups'");
-  if (!has?.n) return { status: getStatus(), open: [], watching: [], history: [], stats: [] };
+  if (!has?.n) return { status: getStatus(), open: [], watching: [], history: [], stats: [], stars: getStars() };
   const cols = "s.*, pr.mark_px, pr.prev_day_px";
   const live = `s.params_id IN (${LIVE_SETUP_IDS.map(() => "?").join(",")})`;
   const open = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
@@ -318,5 +339,5 @@ export function getSetups() {
       SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
       SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
     FROM setups GROUP BY params_id ORDER BY params_id`);
-  return { status: getStatus(), open, watching, history, stats };
+  return { status: getStatus(), open, watching, history, stats, stars: getStars() };
 }
