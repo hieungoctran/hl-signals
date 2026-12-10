@@ -44,7 +44,7 @@ export function AlertsView() {
       <div className="flex flex-col items-center gap-3 text-center">
         <div className="flex items-center gap-2">
           <h1 className="text-3xl font-extrabold tracking-tight">Alerts</h1>
-          <span className="rounded-md bg-violet-bg px-1.5 py-0.5 text-[10px] font-bold text-violet-fg">ADMIN · TESTING</span>
+          <span className="rounded-md bg-violet-bg px-1.5 py-0.5 text-[10px] font-bold text-violet-fg">BETA</span>
         </div>
         <p className="max-w-xl text-sm text-muted">
           Top traders are losing on a coin but holding or adding — and price has stopped going against them. Entry, stop and target come with every signal.

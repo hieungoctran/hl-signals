@@ -11,7 +11,7 @@ import { cookies } from "next/headers";
 const DB_PATH = resolve(process.env.HL_USERS_DB_PATH ?? "data/users.db");
 export const SESSION_COOKIE = "hl_session";
 const SESSION_DAYS = 30;
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 const DAY = 86_400_000;
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -46,10 +46,14 @@ function usersDb(): DatabaseSync {
     db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)");
   }
+  // Premium: paid-through date plus the Stripe ids filled in by the billing webhook (phase 2).
+  for (const [col, type] of [["premium_until", "INTEGER"], ["stripe_customer_id", "TEXT"], ["stripe_subscription_id", "TEXT"], ["subscription_status", "TEXT"]]) {
+    if (!cols.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
+  }
   return db;
 }
 
-export type User = { id: number; username: string; email: string; created_at: number; trial_ends_at: number };
+export type User = { id: number; username: string; email: string; created_at: number; trial_ends_at: number; premium_until: number | null };
 
 // ---------------------------------------------------------------- passwords
 
@@ -106,7 +110,7 @@ export async function createUser(i: SignupInput): Promise<{ user?: User; errors?
 }
 
 function getUserById(id: number): User | null {
-  return (usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at FROM users WHERE id=?").get(id) as User | undefined) ?? null;
+  return (usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at, premium_until FROM users WHERE id=?").get(id) as User | undefined) ?? null;
 }
 
 /** Sign in with username or email. */
@@ -197,3 +201,23 @@ export function sameOrigin(req: Request): boolean {
 
 export const clientIp = (req: Request) =>
   req.headers.get("x-forwarded-for")?.split(",")[0].trim() || req.headers.get("x-real-ip") || "local";
+
+// ---------------------------------------------------------------- admin: accounts and manual Premium
+
+export type UserListRow = User & { subscription_status: string | null };
+
+export function listUsers(): UserListRow[] {
+  return usersDb().prepare(`SELECT id, username, email, created_at, trial_ends_at, premium_until, subscription_status
+    FROM users ORDER BY created_at DESC LIMIT 500`).all() as UserListRow[];
+}
+
+/** Add days of Premium (from now, or from the current paid-through date if later); days <= 0 revokes it. */
+export function grantPremium(username: string, days: number): User | null {
+  const d = usersDb();
+  const u = d.prepare("SELECT id, premium_until FROM users WHERE username = ?").get(username) as { id: number; premium_until: number | null } | undefined;
+  if (!u) return null;
+  const now = Date.now();
+  const until = days <= 0 ? null : Math.max(now, u.premium_until ?? 0) + days * DAY;
+  d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
+  return getUserById(u.id);
+}

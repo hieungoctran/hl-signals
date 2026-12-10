@@ -5,7 +5,7 @@ export function Notice({ children }: { children: React.ReactNode }) {
 }
 
 export function Stat({ label, value, mark, hint }: {
-  label: string; value: string; mark?: "long" | "short"; hint?: string;
+  label: string; value: React.ReactNode; mark?: "long" | "short"; hint?: string;
 }) {
   return (
     <div className="card px-5 py-4">

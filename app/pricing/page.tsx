@@ -1,0 +1,74 @@
+import Link from "next/link";
+import { Logo, TELEGRAM_URL, TelegramContact } from "@/components/brand";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { PRICES } from "@/lib/entitlements";
+import { TRIAL_DAYS } from "@/lib/auth";
+import { PricingCards } from "./pricing-cards";
+
+export const metadata = { title: "Pricing — OtterSpeed" };
+
+export type Row = { label: string; free: string; premium: string };
+const ROWS: Row[] = [
+  { label: "Active signals", free: "3 strongest, 1 hour late", premium: "All, real-time" },
+  { label: "Signal track record", free: "Full", premium: "Full" },
+  { label: "All tickers table", free: "Top 10", premium: "Every coin & stock" },
+  { label: "Live position changes", free: "10 min delayed", premium: "Real-time" },
+  { label: "Top traders in each coin", free: "—", premium: "Size, entry, P&L, liquidation" },
+  { label: "Crowd's average entry", free: "—", premium: "✓" },
+  { label: "Consensus history", free: "24 hours", premium: "7 days" },
+  { label: "Alerts: entry, stop, target (beta)", free: "—", premium: "✓" },
+  { label: "Watchlist & browser notifications", free: "—", premium: "✓" },
+];
+
+export default function PricingPage() {
+  const yearlySaving = Math.round((1 - PRICES.yearly / (PRICES.monthly * 12)) * 100);
+  return (
+    <div className="flex min-h-full flex-1 flex-col bg-surface-2">
+      <header className="border-b border-line bg-surface/85">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-5">
+          <Logo href="/" />
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/app/signals" className="btn btn-ghost btn-sm">Open dashboard</Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-5 py-12">
+        <div className="space-y-2 text-center">
+          <h1 className="text-4xl font-extrabold tracking-tight">Follow the best traders, in real time</h1>
+          <p className="text-muted">Every new account gets {TRIAL_DAYS} days of Premium free. After that, keep Free or upgrade.</p>
+        </div>
+
+        <PricingCards monthly={PRICES.monthly} yearly={PRICES.yearly} saving={yearlySaving} rows={ROWS} telegram={TELEGRAM_URL} />
+
+        <section className="card overflow-hidden">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+                <th className="px-5 py-3 font-semibold">Feature</th>
+                <th className="px-5 py-3 font-semibold">Free</th>
+                <th className="px-5 py-3 font-semibold text-brand">Premium</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ROWS.map((r) => (
+                <tr key={r.label} className="border-t border-line">
+                  <td className="px-5 py-3 font-medium">{r.label}</td>
+                  <td className="px-5 py-3 text-muted">{r.free}</td>
+                  <td className="px-5 py-3 font-semibold">{r.premium}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <p className="text-center text-xs text-muted">
+          Prices in USD. Cancel any time; Premium stays on until the end of the period you paid for.
+          Not financial advice — top traders are wrong too.
+        </p>
+      </main>
+      <footer className="mx-auto w-full max-w-5xl px-5 py-6"><TelegramContact compact /></footer>
+    </div>
+  );
+}

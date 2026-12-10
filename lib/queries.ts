@@ -117,7 +117,7 @@ function marketSql(col: string, market: Market) {
   return market === "stocks" ? `${col} LIKE 'xyz:%'` : `${col} NOT LIKE '%:%'`;
 }
 
-export function getOverview(market: Market = "crypto") {
+export function getOverview(market: Market = "crypto", eventsBefore?: number, eventLimit = 60) {
   const status = getStatus();
   if (!getDb()) return { status, coins: [] as CoinRow[], events: [] as EventRow[] };
 
@@ -142,12 +142,13 @@ export function getOverview(market: Market = "crypto") {
     GROUP BY p.coin
     ORDER BY COUNT(*) DESC, SUM(p.position_value) DESC`, Date.now() - 3_600_000);
 
-  const events = getEvents({ market, limit: 60 });
+  const events = getEvents({ market, limit: eventLimit, before: eventsBefore });
   return { status, coins, events };
 }
 
-export function getEvents(opts: { coin?: string; address?: string; market?: Market; limit: number }): EventRow[] {
+export function getEvents(opts: { coin?: string; address?: string; market?: Market; limit: number; before?: number }): EventRow[] {
   const where: string[] = [];
+  if (opts.before) where.push(`e.ts <= ${Math.floor(opts.before)}`);
   if (opts.market) where.push(marketSql("e.coin", opts.market));
   const args: (string | number)[] = [];
   if (opts.coin) { where.push("e.coin = ?"); args.push(opts.coin); }
@@ -159,7 +160,9 @@ export function getEvents(opts: { coin?: string; address?: string; market?: Mark
     ORDER BY e.ts DESC, e.id DESC LIMIT ?`, ...args, opts.limit);
 }
 
-export function getCoin(coin: string) {
+/** days > 1 samples every 15 minutes so a week stays a few hundred rows. */
+export function getCoin(coin: string, opts: { days?: number; eventsBefore?: number; eventLimit?: number } = {}) {
+  const days = opts.days ?? 1;
   const status = getStatus();
   if (!getDb()) return null;
   const positions = all<PositionRow>(`
@@ -170,9 +173,13 @@ export function getCoin(coin: string) {
   const price = one<{ mark_px: number; prev_day_px: number; funding: number; open_interest: number }>(
     "SELECT mark_px, prev_day_px, funding, open_interest FROM prices WHERE coin = ?", coin);
   const history = all<SnapshotRow>(
-    "SELECT ts, long_count, short_count, long_ntl, short_ntl, bias, mark_px FROM coin_snapshots WHERE coin = ? AND ts >= ? ORDER BY ts",
-    coin, Date.now() - 24 * 3_600_000);
-  const events = getEvents({ coin, limit: 50 });
+    // Multi-day: last snapshot of each 15-minute bucket (SQLite takes the bare columns from the MAX(ts) row).
+    days > 1
+      ? `SELECT MAX(ts) ts, long_count, short_count, long_ntl, short_ntl, bias, mark_px FROM coin_snapshots
+         WHERE coin = ? AND ts >= ? GROUP BY ts / 900000 ORDER BY ts`
+      : "SELECT ts, long_count, short_count, long_ntl, short_ntl, bias, mark_px FROM coin_snapshots WHERE coin = ? AND ts >= ? ORDER BY ts",
+    coin, Date.now() - days * 24 * 3_600_000);
+  const events = getEvents({ coin, limit: opts.eventLimit ?? 50, before: opts.eventsBefore });
   return { status, coin, price: price ?? null, positions, history, events };
 }
 

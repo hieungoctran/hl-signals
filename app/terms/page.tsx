@@ -15,8 +15,10 @@ export default function TermsPage() {
           financial, investment or trading advice, and nothing on the site is a recommendation to buy or sell anything.</p>
         <p>Top traders lose money too. Past results, including our backtests and live track record, do not predict future results. You are
           responsible for your own trades and risk.</p>
-        <p>The service is free during the trial period. After that, continued access may require a paid monthly subscription; we will tell
-          you the price before you are charged.</p>
+        <p>New accounts get a free trial with full access. After it ends you keep a Free plan with limited features. Premium is a paid
+          subscription (monthly or yearly) shown on the <Link href="/pricing" className="underline">pricing page</Link>. It renews automatically
+          until you cancel; when you cancel, Premium stays on until the end of the period you paid for. Prices may change, and we will tell
+          you before a change applies to your subscription.</p>
         <p>Data comes from the Hyperliquid public API and may be delayed, incomplete or wrong. We may change or stop the service at any time.</p>
         <h2 id="privacy" className="pt-6 text-2xl font-extrabold tracking-tight">Privacy Policy</h2>
         <p>We store your username, email address, a hashed version of your password (never the password itself) and the time you accepted

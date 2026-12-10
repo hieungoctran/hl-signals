@@ -72,7 +72,10 @@ export function BiasChart({ history, ticker = "Price" }: { history: SnapshotRow[
   const yP = (p: number) => PAD.t + (1 - (p - (lo - pad)) / (hi - lo + 2 * pad)) * PLOT_H;
   const priceLine = data.map((d, i) => (d.px === null ? "" : `${i && data[i - 1].px !== null ? "L" : "M"}${x(i).toFixed(1)},${yP(d.px).toFixed(1)}`)).join("");
 
-  const fmtT = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const multiDay = t1 - t0 > 26 * 3_600_000;
+  const fmtT = (ts: number) => multiDay
+    ? new Date(ts).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    : new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.min(data.length - 1, Math.round(f * (data.length - 1))))
     .filter((v, i, a) => a.indexOf(v) === i);
 
@@ -112,7 +115,7 @@ export function BiasChart({ history, ticker = "Price" }: { history: SnapshotRow[
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-long" />% long</span>
           <span className="flex items-center gap-1.5"><i className="h-0.5 w-3 rounded bg-fg" />{ticker} price</span>
           <span className="ml-auto">
-            {t1 - t0 < 23 * 3_600_000 ? `Since ${fmtT(t0)} — building toward 24h` : "Last 24 hours"}
+            {multiDay ? `Last ${Math.round((t1 - t0) / 86_400_000)} days` : t1 - t0 < 23 * 3_600_000 ? `Since ${fmtT(t0)} — building toward 24h` : "Last 24 hours"}
           </span>
         </div>
         <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full touch-none select-none"

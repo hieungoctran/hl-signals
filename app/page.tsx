@@ -16,7 +16,7 @@ const FAQ: [string, string][] = [
   ["Does it cover US stocks?",
     "Yes. Hyperliquid lists US stocks, indices and commodities as perps (NVDA, TSLA, AAPL, the S&P 500, gold and more). We follow top traders there too, plus wallets that specialise in stocks."],
   ["What does it cost?",
-    "Every new account gets 14 days free. After that, OtterSpeed will be a paid monthly plan — we'll tell you the price before you're charged."],
+    "Every new account gets 7 days of Premium free. After that you can stay on Free — top signals an hour late, the 10 busiest markets and a delayed feed — or go Premium for $19.99/month or $200/year to get everything in real time, plus Alerts. See the pricing page for the full list."],
 ];
 
 export default function Landing() {
@@ -29,6 +29,7 @@ export default function Landing() {
             <a href="#signals" className="hover:text-fg">Signals</a>
             <a href="#how" className="hover:text-fg">How it works</a>
             <a href="#faq" className="hover:text-fg">FAQ</a>
+            <a href="/pricing" className="hover:text-fg">Pricing</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
@@ -52,7 +53,7 @@ export default function Landing() {
               US stock, which side they&apos;re on, how many agree, and where they got in.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free — 14 days">Open the dashboard</AppLink>
+              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free — 7 days">Open the dashboard</AppLink>
               <a href="#signals" className="btn btn-ghost">See live signals</a>
             </div>
             <div className="mt-7 flex flex-wrap gap-2 text-xs font-medium text-muted">
@@ -159,7 +160,7 @@ export default function Landing() {
               <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free">Open the dashboard</AppLink>
               <AppLink href="/app/stocks" className="btn border border-white/25 text-white" signedOut="Sign in" signedOutHref="/login">US stocks view</AppLink>
             </div>
-            <p className="mt-5 text-sm text-white/50">Free for 14 days. Create an account to get in.</p>
+            <p className="mt-5 text-sm text-white/50">7 days of Premium free. Create an account to get in.</p>
           </div>
         </div>
       </section>

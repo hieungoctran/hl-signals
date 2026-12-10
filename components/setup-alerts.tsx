@@ -33,12 +33,12 @@ export function NotifyButton() {
 
 /**
  * Pops a browser notification when a new defended-dip entry triggers. Runs on every app page,
- * for admins who allowed notifications; the first check only records what is already open.
+ * for Premium and trial accounts that allowed notifications; the first check only records what is already open.
  */
 export function SetupAlertsWatcher() {
   const { me } = useMe();
   const router = useRouter();
-  const admin = !!me?.isAdmin;
+  const admin = me?.tier === "trial" || me?.tier === "premium";
   useEffect(() => {
     if (!admin || !supported()) return;
     let alive = true;

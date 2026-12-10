@@ -9,6 +9,7 @@ import type { BacktestRun, SignalRow, Status, TrackRecord } from "@/lib/queries"
 import type { Params } from "@/worker/signals";
 import { ago, pct, price } from "@/lib/format";
 import { isStock } from "@/lib/markets";
+import { FreeNote, PremiumLock, type Gate } from "@/components/premium";
 
 type Market = "crypto" | "stocks";
 type Data = {
@@ -20,6 +21,7 @@ type Data = {
   btSignals: SignalRow[];
   params: Record<Market, Params>;
   liveRunIds: Record<Market, string>;
+  gate?: Gate;
 };
 
 const marketOf = (coin: string): Market => (isStock(coin) ? "stocks" : "crypto");
@@ -40,6 +42,8 @@ export default function SignalsPage() {
   const liveRun = runs.find((r) => r.id === data.liveRunIds[market]);
   const btSignals = data.btSignals.filter((s) => s.source === data.liveRunIds[market]);
   const nouns = market === "stocks" ? "tickers" : "coins";
+  const limited = data.gate && !data.gate.full;
+  const hidden = data.gate?.locked[market] ?? 0;
 
   return (
     <div className="space-y-8">
@@ -62,13 +66,18 @@ export default function SignalsPage() {
 
       {/* Active */}
       <section>
-        <h2 className="mb-3 text-lg font-bold tracking-tight">Active now <span className="font-normal text-muted">· {open.length}</span></h2>
+        <h2 className="mb-3 text-lg font-bold tracking-tight">Active now <span className="font-normal text-muted">· {open.length + hidden}</span></h2>
+        {limited && <div className="mb-3"><FreeNote>Free shows the {open.length ? "strongest " : ""}3 signals, 1 hour after they open. Premium sees every signal the moment it opens.</FreeNote></div>}
         {open.length ? (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {open.map((s) => <ActiveCard key={s.id} s={s} now={now} />)}
           </div>
         ) : (
-          <Notice>No active {market === "stocks" ? "stock" : "crypto"} signals right now — top traders don&apos;t agree strongly enough on any {nouns}.</Notice>
+          !hidden && <Notice>No active {market === "stocks" ? "stock" : "crypto"} signals right now — top traders don&apos;t agree strongly enough on any {nouns}.</Notice>
+        )}
+        {limited && hidden > 0 && (
+          <PremiumLock className="mt-4" title={`${hidden} more active signal${hidden === 1 ? "" : "s"}`}
+            body="Includes signals opened in the last hour. Premium shows all of them in real time." />
         )}
       </section>
 

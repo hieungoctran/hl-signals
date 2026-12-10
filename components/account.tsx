@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-type Me = { username: string; email: string; trialEndsAt: number; isAdmin?: boolean } | null;
+type Me = { username: string; email: string; trialEndsAt: number; premiumUntil?: number | null; isAdmin?: boolean;
+  tier?: "trial" | "free" | "premium" } | null;
 
 // One request per page load, shared by every button that needs to know.
 let mePromise: Promise<Me> | null = null;
@@ -76,11 +77,7 @@ export function AccountMenu() {
   };
   return (
     <div ref={ref} className="relative flex items-center gap-3">
-      {daysLeft !== null && (
-        <span className="hidden rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand sm:inline">
-          Free trial · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
-        </span>
-      )}
+      <TierBadge tier={me.tier} daysLeft={daysLeft} />
       <button onClick={() => setOpen(!open)} aria-expanded={open}
         className="flex size-9 items-center justify-center rounded-full bg-ink text-sm font-bold uppercase text-ink-fg">
         {me.username.slice(0, 1)}
@@ -92,9 +89,27 @@ export function AccountMenu() {
             <div className="truncate text-xs text-muted">{me.email}</div>
           </div>
           <div className="my-1 border-t border-line" />
+          <Link href="/pricing" className="block rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+            {me.tier === "premium" ? "Premium" : "Plans & pricing"}
+            {me.tier === "premium" && me.premiumUntil && <span className="block text-xs text-muted">until {new Date(me.premiumUntil).toLocaleDateString()}</span>}
+          </Link>
+          {me.isAdmin && <Link href="/app/admin" className="block rounded-lg px-3 py-2 text-sm hover:bg-surface-2">Admin · users</Link>}
           <button onClick={signOut} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2">Sign out</button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Header badge: trial days left, Free with an upgrade link, or Premium. */
+function TierBadge({ tier, daysLeft }: { tier?: string; daysLeft: number | null }) {
+  const cls = "hidden rounded-full px-3 py-1 text-xs font-semibold sm:inline";
+  if (tier === "premium") return <span className={`${cls} bg-violet-bg text-violet-fg`}>★ Premium</span>;
+  if (tier === "free") return <Link href="/pricing" className={`${cls} bg-surface-2 text-muted hover:text-fg`}>Free · <span className="text-brand">Upgrade</span></Link>;
+  if (daysLeft === null) return null;
+  return (
+    <Link href="/pricing" className={`${cls} bg-brand-soft text-brand`}>
+      Free trial · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
+    </Link>
   );
 }

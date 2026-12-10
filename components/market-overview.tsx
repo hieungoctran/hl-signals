@@ -9,9 +9,10 @@ import { SignalCard, pickSignals } from "@/components/signal-card";
 import { Notice, Panel, Pills, Select, Stat, Td, Th } from "@/components/ui";
 import type { CoinRow, EventRow, Market, Status } from "@/lib/queries";
 import { ago, pct, price, usd } from "@/lib/format";
+import { PremiumLock, UpgradeButton, type Gate } from "@/components/premium";
 import { STOCK_GROUPS, stockGroup, ticker, type StockGroup } from "@/lib/markets";
 
-type Overview = { status: Status; coins: CoinRow[]; events: EventRow[] };
+type Overview = { status: Status; coins: CoinRow[]; events: EventRow[]; gate?: Gate; totals?: { long: number; short: number } };
 type SortKey = "traders" | "notional" | "bias";
 
 const COPY: Record<Market, { title: string; sub: string; unit: string; minSignal: number }> = {
@@ -56,7 +57,7 @@ export function MarketOverview({ market }: { market: Market }) {
   if (!data.status.ready) return <Notice>The worker is still doing its first pass over the top traders. Start it with <code className="num">npm run worker</code> and refresh in a minute.</Notice>;
 
   const signals = pickSignals(data.coins.filter(inGroup), copy.minSignal);
-  const totals = data.coins.reduce(
+  const totals = data.totals ?? data.coins.reduce(
     (t, c) => ({ long: t.long + c.long_ntl, short: t.short + c.short_ntl }),
     { long: 0, short: 0 },
   );
@@ -153,6 +154,10 @@ export function MarketOverview({ market }: { market: Market }) {
               </tbody>
             </table>
           </div>
+          {data.gate && !data.gate.full && (data.gate.locked.tickers ?? 0) > 0 && (
+            <PremiumLock className="m-4" rows={4} title={`${data.gate.locked.tickers} more ${market === "stocks" ? "tickers" : "coins"}`}
+              body={`Free shows the ${data.coins.length} ${market === "stocks" ? "tickers" : "coins"} most top traders hold. Premium unlocks every market they trade.`} />
+          )}
           <p className="border-t border-line px-5 py-3 text-xs text-muted">
             Consensus weighs each trader by their performance score: −100 = all short, +100 = all long.
           </p>
@@ -160,6 +165,12 @@ export function MarketOverview({ market }: { market: Market }) {
 
         <Panel title="Live position changes" className="h-fit lg:sticky lg:top-24"
           right={<span className="h-2 w-2 animate-pulse rounded-full bg-brand" />}>
+          {data.gate && !data.gate.full && (
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-brand-soft/40 px-4 py-2 text-xs text-muted">
+              <span>Free: {data.gate.locked.eventDelayMin} min delayed · last {data.events.length}</span>
+              <UpgradeButton label="Go real-time" />
+            </div>
+          )}
           <div className="max-h-[70vh] overflow-y-auto">
             <EventFeed events={data.events} now={now} />
           </div>

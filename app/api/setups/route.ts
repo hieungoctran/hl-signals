@@ -1,11 +1,12 @@
 import { connection } from "next/server";
-import { currentUser, isAdmin } from "@/lib/auth";
+import { viewer } from "@/lib/entitlements";
 import { getSetups } from "@/lib/queries";
 
-/** Defended-dip setups scored in the background. Admins only: not a product feature yet. */
+/** Defended-dip alerts: Premium and trial only. */
 export async function GET() {
   await connection();
-  if (!isAdmin(await currentUser())) return Response.json({ error: "not found" }, { status: 404 });
+  const { tier, full } = await viewer();
+  if (!full) return Response.json({ error: "premium", tier }, { status: 403 });
   const data = getSetups();
   if (!data) return Response.json({ error: "not ready" }, { status: 503 });
   return Response.json(data);

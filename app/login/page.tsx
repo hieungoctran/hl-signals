@@ -36,7 +36,7 @@ export default function LoginPage() {
             {mode === "signup" ? "Create your account" : "Welcome back"}
           </h1>
           <p className="mt-1 text-muted">
-            {mode === "signup" ? "Free for 14 days. See what the best traders hold, right now." : "Sign in to see where top traders are positioned."}
+            {mode === "signup" ? "7 days of Premium free. See what the best traders hold, right now." : "Sign in to see where top traders are positioned."}
           </p>
           <div role="tablist" className="mt-6 grid grid-cols-2 rounded-full border border-line bg-surface-2 p-1 text-sm font-semibold">
             {(["signin", "signup"] as const).map((m) => (

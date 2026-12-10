@@ -1,11 +1,11 @@
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { currentUser, isAdmin } from "@/lib/auth";
+import { viewer } from "@/lib/entitlements";
 import { AlertsView } from "./alerts-view";
+import { AlertsLocked } from "./alerts-locked";
 
-/** Defended-dip alerts, scored live in the background. Admins only until the numbers prove out. */
+/** Defended-dip alerts: Premium and trial accounts; Free sees what they'd get. */
 export default async function AlertsPage() {
   await connection();
-  if (!isAdmin(await currentUser())) notFound();
-  return <AlertsView />;
+  const { full } = await viewer();
+  return full ? <AlertsView /> : <AlertsLocked />;
 }
