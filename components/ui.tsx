@@ -26,7 +26,7 @@ export function Panel({ title, right, children, className = "" }: {
   return (
     <section className={`card overflow-hidden ${className}`}>
       {title && (
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <h2 className="text-sm font-semibold">{title}</h2>
           {right}
         </div>
@@ -69,7 +69,7 @@ export function Pills<T extends string>({ value, onChange, options }: {
     <div className="flex flex-wrap gap-1 rounded-full border border-line bg-surface-2 p-1 w-fit">
       {options.map((o) => (
         <button key={o.id} onClick={() => onChange(o.id)}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+          className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
             value === o.id ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
           {o.label}
         </button>

@@ -43,7 +43,7 @@ export function TickerLink({ coin }: { coin: string }) {
   return (
     <Link href={`/app/coin/${encodeURIComponent(coin)}`} className="flex items-center gap-2 whitespace-nowrap font-bold hover:underline">
       <CoinName coin={coin} />
-      <span className="rounded bg-surface-2 px-1 text-[9px] font-semibold uppercase text-muted">{isStock(coin) ? "stock" : "crypto"}</span>
+      <span className="hidden rounded bg-surface-2 px-1 text-[9px] font-semibold uppercase text-muted sm:inline">{isStock(coin) ? "stock" : "crypto"}</span>
     </Link>
   );
 }
@@ -89,9 +89,9 @@ export function AddTicker({ coins, watched, onAdd, limit }: { coins: Map<string,
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col items-center gap-1">
-      <div className="flex items-center gap-2">
-        <div className="relative w-80">
+    <form onSubmit={submit} className="flex w-full flex-col items-center gap-1">
+      <div className="flex w-full max-w-md items-center justify-center gap-2">
+        <div className="relative min-w-0 flex-1 sm:w-80 sm:flex-none">
           <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input
             value={q} autoComplete="off" spellCheck={false}
@@ -120,7 +120,7 @@ export function AddTicker({ coins, watched, onAdd, limit }: { coins: Map<string,
             </ul>
           )}
         </div>
-        <button type="submit" className="btn-ink rounded-xl px-4 py-2.5 text-sm font-semibold">+ Watch</button>
+        <button type="submit" className="btn-ink shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-semibold">+ Watch</button>
       </div>
       {msg && <span className="text-xs text-short">{msg}</span>}
     </form>

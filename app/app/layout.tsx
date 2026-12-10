@@ -12,9 +12,10 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
       <header className="sticky top-0 z-20 border-b border-line bg-surface/85 backdrop-blur">
         <ViewAsBanner />
         <UpgradedNotice />
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-8 px-4">
+        {/* Phones: logo and account on the first row, the section switcher on its own row below. */}
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2 lg:flex-nowrap lg:py-0">
           <Logo href="/" />
-          <Suspense><AppNav /></Suspense>
+          <div className="order-last w-full min-w-0 lg:order-none lg:w-auto"><Suspense><AppNav /></Suspense></div>
           <div className="ml-auto flex items-center gap-2"><ThemeToggle /><AccountMenu /></div>
           <SetupAlertsWatcher />
         </div>

@@ -1,6 +1,7 @@
 "use client";
+import { Children, useState } from "react";
 import { useLive } from "@/components/live";
-import { Notice, Td, Th } from "@/components/ui";
+import { Notice, Panel, Td, Th } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
@@ -95,46 +96,31 @@ export function AlertsView() {
 
 
       {/* The board */}
-      {/* The board: one header, then each section scrolls on its own past 10 rows (same fixed columns throughout). */}
-      <section className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <div className="min-w-[1180px]">
-            <div className="overflow-y-hidden [scrollbar-gutter:stable]">
-              <table className="w-full table-fixed text-sm">
-                <BoardCols />
-                <thead>
-                  <tr className="border-b border-line">
-                    <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
-                    <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
-                  </tr>
-                </thead>
-              </table>
-            </div>
-            {watched.length > 0 && (
-              <BoardSection label="Your watchlist" n={watched.length}>
-                {watched.map((coin, i) => (
-                  <WatchRow key={coin} n={i + 1} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
-                ))}
-              </BoardSection>
-            )}
-            <BoardSection label="Entry signals" n={open.length + lockedOpen}
-              after={open.length > 0 || lockedOpen > 0
-                ? <>{open.length > 0 && <TotalRow rows={open} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
-              {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
-              {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
-            </BoardSection>
-            <BoardSection label="Watching Pro Trade" n={watching.length + stars.length}>
-              {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
-              {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
-              {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
-            </BoardSection>
-            <BoardSection label="Closed · last 24h" n={closed.length}>
-              {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
-              {closed.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="closed" full={full} />)}
-            </BoardSection>
-          </div>
-        </div>
-      </section>
+      {/* The board: one card per section, like Signal history; each shows 10 rows a page. */}
+      <div className="space-y-6">
+        {watched.length > 0 && (
+          <BoardSection label="Your watchlist" n={watched.length}>
+            {watched.map((coin, i) => (
+              <WatchRow key={coin} n={i + 1} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
+            ))}
+          </BoardSection>
+        )}
+        <BoardSection label="Entry signals" n={open.length + lockedOpen}
+          after={open.length > 0 || lockedOpen > 0
+            ? <>{open.length > 0 && <TotalRow rows={open} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
+          {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
+          {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
+        </BoardSection>
+        <BoardSection label="Watching Pro Trade" n={watching.length + stars.length}>
+          {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
+          {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
+          {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
+        </BoardSection>
+        <BoardSection label="Closed" hint="last 24h" n={closed.length}>
+          {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
+          {closed.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="closed" full={full} />)}
+        </BoardSection>
+      </div>
 
       <SignalHistory rows={data.history} now={now} />
     </div>
@@ -145,35 +131,50 @@ export function AlertsView() {
 function BoardCols() {
   return (
     <colgroup>
-      <col className="w-10" /><col className="w-[230px]" /><col className="w-[100px]" /><col className="w-[84px]" /><col className="w-[180px]" />
+      <col className="w-10" /><col className="w-[200px] sm:w-[230px]" /><col className="w-[100px]" /><col className="w-[84px]" /><col className="w-[180px]" />
       <col className="w-[112px]" /><col className="w-[108px]" /><col className="w-[108px]" /><col className="w-[60px]" /><col className="w-[90px]" /><col />
     </colgroup>
   );
 }
 
-/** Rows shown before a section scrolls. */
+/** Rows per page in each section of the board. */
 const SECTION_ROWS = 10;
-const ROW_PX = 46;
 
-/** A section of the board: its heading, then its rows, scrolling past SECTION_ROWS; `after` stays below the scroll. */
-function BoardSection({ label, n, children, after }: { label: string; n: number; children: React.ReactNode; after?: React.ReactNode }) {
+/** A section of the board, as a card: title and count, then its rows SECTION_ROWS at a time, with pages below.
+ * The table scrolls sideways on narrow screens with # and Symbol held in place; `after` (totals, the Premium row)
+ * sits under the rows on every page. */
+function BoardSection({ label, hint, n, children, after }: {
+  label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode;
+}) {
+  const [page, setPage] = useState(0);
+  const rows = Children.toArray(children);
+  const pages = Math.max(1, Math.ceil(rows.length / SECTION_ROWS));
+  const pg = Math.min(page, pages - 1);
   return (
-    <>
-      <div className="border-t border-line bg-surface-2 px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
-        {label} · {n}
-      </div>
-      <div className="overflow-y-auto [scrollbar-gutter:stable]" style={{ maxHeight: SECTION_ROWS * ROW_PX + 4 }}>
-        <table className="w-full table-fixed text-sm">
+    <Panel title={<>{label} <span className="font-normal text-muted">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
+      <div className="overflow-x-auto">
+        <table className="board-sticky w-full min-w-[1150px] table-fixed text-sm sm:min-w-[1180px]">
           <BoardCols />
-          <tbody>{children}</tbody>
+          <thead>
+            <tr className="border-b border-line">
+              <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
+              <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
+            </tr>
+          </thead>
+          <tbody>{rows.slice(pg * SECTION_ROWS, (pg + 1) * SECTION_ROWS)}</tbody>
+          {after && <tfoot>{after}</tfoot>}
         </table>
       </div>
-      {after && (
-        <div className="overflow-y-hidden [scrollbar-gutter:stable]">
-          <table className="w-full table-fixed text-sm"><BoardCols /><tbody>{after}</tbody></table>
+      {pages > 1 && (
+        <div className="flex items-center justify-center gap-3 border-t border-line px-5 py-3 text-sm">
+          <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)}
+            className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">← Prev</button>
+          <span className="num text-muted">Page {pg + 1} of {pages}</span>
+          <button type="button" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}
+            className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">Next →</button>
         </div>
       )}
-    </>
+    </Panel>
   );
 }
 
@@ -182,7 +183,7 @@ function LockedRow({ n }: { n: number }) {
   return (
     <tr className="border-t border-line bg-brand-soft/30">
       <td colSpan={11} className="px-4 py-3">
-        <div className="flex flex-col items-center gap-2 text-center text-sm">
+        <div className="board-fit flex flex-col items-center gap-2 text-center text-sm">
           <span className="font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
           <UpgradeButton className="mt-1" />
         </div>
@@ -216,7 +217,7 @@ function TotalRow({ rows }: { rows: SetupRow[] }) {
 }
 
 function EmptyRow({ text }: { text: string }) {
-  return <tr className="border-t border-line"><td colSpan={11} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
+  return <tr className="border-t border-line"><td colSpan={11} className="px-4 py-3 text-xs text-muted"><div className="board-fit text-center">{text}</div></td></tr>;
 }
 
 /** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */

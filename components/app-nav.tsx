@@ -21,12 +21,12 @@ export function AppNav() {
   const { me } = useMe();
   const links = me?.isAdmin ? [...LINKS, ...ADMIN_LINKS] : LINKS;
   return (
-    <nav className="flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1">
+    <nav className="flex w-max max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface-2 p-1 [scrollbar-width:none]">
       {links.map((l) => {
         const active = l.match(path);
         return (
           <Link key={l.href} href={l.href}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
               active ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
             {l.label}
           </Link>

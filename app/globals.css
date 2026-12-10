@@ -138,6 +138,13 @@ details[open] .faq-icon { transform: rotate(45deg); }
 .marquee:hover .marquee-track,
 .marquee:focus-within .marquee-track { animation-play-state: paused; }
 @keyframes marquee { to { transform: translateX(-50%); } }
+/* Alerts board on narrow screens: # and Symbol stay in view while the other columns scroll sideways. */
+.board-sticky tr > :nth-child(-n+2):not([colspan]) { position: sticky; z-index: 1; }
+.board-sticky tr > :first-child { left: 0; }
+.board-sticky tr > :nth-child(2) { left: 2.5rem; }
+.board-sticky td:nth-child(-n+2):not([colspan]) { background: var(--color-surface); }
+/* A full-width row's content (empty note, Premium upsell) centred on the visible part of the card, not the whole table. */
+.board-fit { position: sticky; left: 1rem; width: min(100%, calc(100vw - 4rem)); }
 @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
   .marquee { overflow-x: auto; }
@@ -164,3 +171,5 @@ details[open] .faq-icon { transform: rotate(45deg); }
 /* Coin tickers wear their logo colour (darkened for white); lift it on a dark background. */
 .coin-ink { color: var(--coin); }
 .dark .coin-ink { color: color-mix(in oklab, var(--coin) 55%, white); }
+/* The Symbol cell holds name and Trade: clip it at its own edge so it never spills over the next column. */
+.board-sticky td:nth-child(2):not([colspan]) { overflow: hidden; }
