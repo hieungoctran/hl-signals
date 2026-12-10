@@ -165,3 +165,9 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
     </tr>
   );
 }
+
+/** The entry price, the number people act on: bold in a light box, apart from red stop and green target. */
+export function EntryPx({ v }: { v: number | null }) {
+  if (v === null || v === undefined) return <span className="text-muted">—</span>;
+  return <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-bold text-fg">{price(v)}</span>;
+}

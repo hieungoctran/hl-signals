@@ -8,6 +8,7 @@ import type { SetupRow } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { isStock } from "@/lib/markets";
 import { group, minute, OUTCOME, setting, sideOf } from "./shared";
+import { EntryPx } from "./watchlist";
 
 type Filter = "all" | "open" | "closed";
 type Market = "all" | "crypto" | "stocks";
@@ -99,7 +100,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
                         {r.crowd} traders · {pct(r.underwater, 0, false)} losing · +{r.adders}/−{r.cutters}
                       </span>
                     </Td>
-                    <Td>{price(r.entry)}</Td>
+                    <Td><EntryPx v={r.entry} /></Td>
                     <Td><span className="block">{price(r.stop)}</span><span className="text-[11px] text-short">−{pct(m.risk, 1, false)}</span></Td>
                     <Td><span className="block">{price(r.target)}</span><span className="text-[11px] text-long">+{pct(m.reward, 1, false)}</span></Td>
                     <Td>{r.rr ? r.rr.toFixed(1) : "—"}</Td>

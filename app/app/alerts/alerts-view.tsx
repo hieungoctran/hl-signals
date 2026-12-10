@@ -8,7 +8,7 @@ import { SignalHistory } from "./history";
 import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
 import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
-import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
+import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[] };
 
@@ -162,7 +162,7 @@ function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" 
         </div>
       </Td>
       {kind === "watch" ? <><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td></> : <>
-        <Td>{price(r.entry)}</Td>
+        <Td><EntryPx v={r.entry} /></Td>
         <Td><span className="text-short">{price(r.stop)}</span></Td>
         <Td><span className="text-long">{price(r.target)}</span></Td>
       </>}
