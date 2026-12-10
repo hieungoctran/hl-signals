@@ -18,16 +18,18 @@ export const hasFullAccess = (t: Tier) => t === "trial" || t === "premium";
 
 /** What a Free (or signed-out) viewer gets. */
 export const FREE_LIMITS = {
-  signals: 9,                   // strongest open signals shown (also written on the Signals page)
+  signalShare: 0.3,             // share of each market's open signals shown, strongest first
   signalDelayMs: 60 * 60_000,   // ...and only once they're an hour old
   tickers: 10,                  // rows in All tickers
   events: 10,                   // rows in Live position changes
-  eventDelayMs: 10 * 60_000,    // ...10 minutes behind
+  eventDelayMs: 5 * 60_000,     // ...5 minutes behind
   setups: 2,                    // Alerts: newest open entries shown in full; the rest are Premium
-  watchlist: 3,                 // Alerts watchlist tickers
+  watchlist: 3,
+  stockTickers: 12,             // stocks table: the busiest per group (US Tech, Indices…)                 // Alerts watchlist tickers
 };
 
-export const PRICES = { monthly: 19.99, yearly: 200 };
+/** firstMonth: the monthly plan's first charge, as a welcome discount. */
+export const PRICES = { monthly: 19.99, yearly: 200, firstMonth: 9 };
 
 // ---------------------------------------------------------------- admin "View as"
 

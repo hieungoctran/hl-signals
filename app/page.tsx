@@ -16,7 +16,7 @@ const FAQ: [string, string][] = [
   ["Does it cover US stocks?",
     "Yes. Hyperliquid lists US stocks, indices and commodities as perps (NVDA, TSLA, AAPL, the S&P 500, gold and more). We follow top traders there too, plus wallets that specialise in stocks."],
   ["What does it cost?",
-    "Every new account gets 7 days of Premium free. After that you can stay on Free — top signals an hour late, the 2 newest Alerts, the 10 busiest markets and a delayed feed — or go Premium for $19.99/month or $200/year to get everything in real time, with alert notifications and risk management. See the pricing page for the full list."],
+    "Every new account starts on Free — the strongest 30% of signals an hour late, the 2 newest Alerts, the busiest coins and stocks and a feed 5 minutes late. Go Premium for $19.99/month ($9 the first month) or $200/year to get everything in real time, with alert notifications and risk management. See the pricing page for the full list."],
 ];
 
 export default function Landing() {
@@ -53,7 +53,7 @@ export default function Landing() {
               US stock, which side they&apos;re on, how many agree, and where they got in.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free — 7 days">Open the dashboard</AppLink>
+              <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free">Open the dashboard</AppLink>
               <a href="#signals" className="btn btn-ghost">See live signals</a>
             </div>
             <div className="mt-7 flex flex-wrap gap-2 text-xs font-medium text-muted">
@@ -160,7 +160,7 @@ export default function Landing() {
               <AppLink href="/app/signals" className="btn btn-brand" signedOut="Sign up free">Open the dashboard</AppLink>
               <AppLink href="/app/stocks" className="btn border border-white/25 text-white" signedOut="Sign in" signedOutHref="/login">US stocks view</AppLink>
             </div>
-            <p className="mt-5 text-sm text-white/50">7 days of Premium free. Create an account to get in.</p>
+            <p className="mt-5 text-sm text-white/50">Free to start. Create an account to get in.</p>
           </div>
         </div>
       </section>

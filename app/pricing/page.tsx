@@ -2,17 +2,16 @@ import Link from "next/link";
 import { Logo, TELEGRAM_URL, TelegramContact } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FREE_LIMITS, PRICES } from "@/lib/entitlements";
-import { TRIAL_DAYS } from "@/lib/auth";
 import { PricingCards } from "./pricing-cards";
 
 export const metadata = { title: "Pricing — OtterSpeed" };
 
 export type Row = { label: string; free: string; premium: string };
 const ROWS: Row[] = [
-  { label: "Active signals", free: `${FREE_LIMITS.signals} strongest, 1 hour late`, premium: "All, real-time" },
+  { label: "Active signals", free: `Strongest ${Math.round(FREE_LIMITS.signalShare * 100)}%, 1 hour late`, premium: "All, real-time" },
   { label: "Signal track record", free: "Full", premium: "Full" },
-  { label: "All tickers table", free: "Top 10", premium: "Every coin & stock" },
-  { label: "Live position changes", free: "10 min delayed", premium: "Real-time" },
+  { label: "All tickers table", free: `Top ${FREE_LIMITS.tickers} coins · top ${FREE_LIMITS.stockTickers} stocks per group`, premium: "Every coin & stock" },
+  { label: "Live position changes", free: `${FREE_LIMITS.eventDelayMs / 60_000} min delayed`, premium: "Real-time" },
   { label: "Top traders in each coin", free: "—", premium: "Size, entry, P&L, liquidation" },
   { label: "Crowd's average entry", free: "—", premium: "✓" },
   { label: "Consensus history", free: "24 hours", premium: "7 days" },
@@ -39,10 +38,10 @@ export default function PricingPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-10 px-5 py-12">
         <div className="space-y-2 text-center">
           <h1 className="text-4xl font-extrabold tracking-tight">Follow the best traders, in real time</h1>
-          <p className="text-muted">Every new account gets {TRIAL_DAYS} days of Premium free. After that, keep Free or upgrade.</p>
+          <p className="text-muted">Start on Free. Upgrade when you want everything in real time.</p>
         </div>
 
-        <PricingCards monthly={PRICES.monthly} yearly={PRICES.yearly} saving={yearlySaving} rows={ROWS} telegram={TELEGRAM_URL} />
+        <PricingCards monthly={PRICES.monthly} firstMonth={PRICES.firstMonth} yearly={PRICES.yearly} saving={yearlySaving} rows={ROWS} telegram={TELEGRAM_URL} />
 
         <section className="card overflow-hidden">
           <table className="w-full text-sm">

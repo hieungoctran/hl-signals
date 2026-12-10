@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { currentUser, isAdmin, TRIAL_DAYS } from "@/lib/auth";
+import { currentUser, isAdmin } from "@/lib/auth";
 import { tierOf, viewAsOf } from "@/lib/entitlements";
 
 export async function GET() {
@@ -11,7 +11,7 @@ export async function GET() {
   return Response.json({ user: {
     username: u.username, email: u.email,
     // Viewing as trial: show a fresh trial, whatever the admin account's own dates are.
-    trialEndsAt: viewAs === "trial" && u.trial_ends_at <= now ? now + TRIAL_DAYS * 86_400_000 : u.trial_ends_at,
+    trialEndsAt: viewAs === "trial" && u.trial_ends_at <= now ? now + 7 * 86_400_000 : u.trial_ends_at,
     premiumUntil: viewAs ? null : u.premium_until,
     isAdmin: isAdmin(u), tier: viewAs ?? tierOf(u), viewAs,
   } });

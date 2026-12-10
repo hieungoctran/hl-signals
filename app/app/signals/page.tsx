@@ -72,7 +72,7 @@ export default function SignalsPage() {
         )}
         {limited && hidden > 0 && (
           <PremiumLock className="mt-4" title={`${hidden} more active signal${hidden === 1 ? "" : "s"}`}
-            body="Includes signals opened in the last hour. Premium shows all of them in real time." />
+            body="Free shows the strongest 30%, an hour late. Premium shows all of them in real time." />
         )}
       </section>
 

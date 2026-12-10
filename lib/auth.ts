@@ -11,7 +11,8 @@ import { cookies } from "next/headers";
 const DB_PATH = resolve(process.env.HL_USERS_DB_PATH ?? "data/users.db");
 export const SESSION_COOKIE = "hl_session";
 const SESSION_DAYS = 30;
-export const TRIAL_DAYS = 7;
+/** New accounts start on Free. Older accounts keep the trial they signed up with until it ends. */
+export const TRIAL_DAYS = 0;
 const DAY = 86_400_000;
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -262,10 +263,10 @@ export function grantPremium(username: string, days: number): User | null {
   return getUserById(u.id);
 }
 
-/** Cap every account's trial at TRIAL_DAYS from signup (never lengthens one). Returns how many changed. */
+/** Cap every account's trial at 7 days from signup (never lengthens one). Returns how many changed. */
 export function capTrials(): number {
   const r = usersDb().prepare("UPDATE users SET trial_ends_at = created_at + ? WHERE trial_ends_at > created_at + ?")
-    .run(TRIAL_DAYS * DAY, TRIAL_DAYS * DAY);
+    .run(7 * DAY, 7 * DAY);
   return Number(r.changes);
 }
 

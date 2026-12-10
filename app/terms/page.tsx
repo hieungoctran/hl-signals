@@ -15,7 +15,7 @@ export default function TermsPage() {
           financial, investment or trading advice, and nothing on the site is a recommendation to buy or sell anything.</p>
         <p>Top traders lose money too. Past results, including our backtests and live track record, do not predict future results. You are
           responsible for your own trades and risk.</p>
-        <p>New accounts get a free trial with full access. After it ends you keep a Free plan with limited features. Premium is a paid
+        <p>New accounts start on a Free plan with limited features. Premium is a paid
           subscription (monthly or yearly) shown on the <Link href="/pricing" className="underline">pricing page</Link>. It renews automatically
           until you cancel; when you cancel, Premium stays on until the end of the period you paid for. Prices may change, and we will tell
           you before a change applies to your subscription.</p>

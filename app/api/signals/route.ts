@@ -13,14 +13,14 @@ export async function GET() {
   const gate: Gate = { tier, full, locked: {} };
   let open = data.open;
   if (!full) {
-    // Free: the strongest few, and only once they're an hour old. The track record stays public.
+    // Free: the strongest 30% (rounded up), and only once they're an hour old. The track record stays public.
     // Counted per market, since the page shows crypto and stocks on separate tabs.
     const cutoff = Date.now() - FREE_LIMITS.signalDelayMs;
     open = [];
     for (const market of ["crypto", "stocks"] as const) {
       const all = data.open.filter((s) => isStock(s.coin) === (market === "stocks"));
       const shown = all.filter((s) => s.opened_at <= cutoff)
-        .sort((a, b) => Math.abs(b.open_bias) - Math.abs(a.open_bias)).slice(0, FREE_LIMITS.signals);
+        .sort((a, b) => Math.abs(b.open_bias) - Math.abs(a.open_bias)).slice(0, Math.ceil(all.length * FREE_LIMITS.signalShare));
       open.push(...shown);
       gate.locked[market] = all.length - shown.length;
     }

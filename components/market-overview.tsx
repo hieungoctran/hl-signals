@@ -156,7 +156,7 @@ export function MarketOverview({ market }: { market: Market }) {
           </div>
           {data.gate && !data.gate.full && (data.gate.locked.tickers ?? 0) > 0 && (
             <PremiumLock className="m-4" rows={4} title={`${data.gate.locked.tickers} more ${market === "stocks" ? "tickers" : "coins"}`}
-              body={`Free shows the ${data.coins.length} ${market === "stocks" ? "tickers" : "coins"} most top traders hold. Premium unlocks every market they trade.`} />
+              body={`Free shows the ${market === "stocks" ? "12 busiest tickers in each group" : `${data.coins.length} coins`} most top traders hold. Premium unlocks every market they trade.`} />
           )}
           <p className="border-t border-line px-5 py-3 text-xs text-muted">
             Consensus weighs each trader by their performance score: −100 = all short, +100 = all long.
@@ -167,8 +167,8 @@ export function MarketOverview({ market }: { market: Market }) {
           right={<span className="h-2 w-2 animate-pulse rounded-full bg-brand" />}>
           {data.gate && !data.gate.full && (
             <div className="flex items-center justify-between gap-2 border-b border-line bg-brand-soft/40 px-4 py-2 text-xs text-muted">
-              <span>Free: {data.gate.locked.eventDelayMin} min delayed · last {data.events.length}</span>
-              <UpgradeButton label="Go real-time" />
+              <span>Free: {data.gate.locked.eventDelayMin} min delayed</span>
+              <UpgradeButton label="Go real-time" className="shrink-0 whitespace-nowrap" />
             </div>
           )}
           <div className="max-h-[70vh] overflow-y-auto">
