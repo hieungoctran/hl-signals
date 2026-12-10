@@ -91,30 +91,30 @@ export function AlertsView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line">
-                <Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
+                <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
                 <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
               </tr>
             </thead>
             <tbody>
               {watched.length > 0 && <>
                 <GroupHead label="Your watchlist" n={watched.length} />
-                {watched.map((coin) => (
-                  <WatchRow key={coin} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
+                {watched.map((coin, i) => (
+                  <WatchRow key={coin} n={i + 1} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
                 ))}
               </>}
               <GroupHead label="Entry signals" n={open.length + lockedOpen} />
               {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
-              {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
+              {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
               {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
 
               <GroupHead label="Watching" n={watching.length + stars.length} />
               {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
-              {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
-              {stars.map((r) => <StarBoardRow key={`${r.coin}|${r.side}`} r={r} />)}
+              {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
+              {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
 
               <GroupHead label="Closed · last 24h" n={closed.length} />
               {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
-              {closed.map((r) => <BoardRow key={r.id} r={r} kind="closed" full={full} />)}
+              {closed.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="closed" full={full} />)}
             </tbody>
           </table>
         </div>
@@ -136,7 +136,7 @@ export function AlertsView() {
 function GroupHead({ label, n }: { label: string; n: number }) {
   return (
     <tr className="border-t border-line bg-surface-2">
-      <td colSpan={10} className="px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+      <td colSpan={11} className="px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
         {label} · {n}
       </td>
     </tr>
@@ -147,7 +147,7 @@ function GroupHead({ label, n }: { label: string; n: number }) {
 function LockedRow({ n }: { n: number }) {
   return (
     <tr className="border-t border-line bg-brand-soft/30">
-      <td colSpan={10} className="px-4 py-3">
+      <td colSpan={11} className="px-4 py-3">
         <div className="flex flex-col items-center gap-2 text-center text-sm">
           <span className="font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
           <UpgradeButton className="mt-1" />
@@ -158,17 +158,18 @@ function LockedRow({ n }: { n: number }) {
 }
 
 function EmptyRow({ text }: { text: string }) {
-  return <tr className="border-t border-line"><td colSpan={10} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
+  return <tr className="border-t border-line"><td colSpan={11} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
 }
 
 /** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */
-function StarBoardRow({ r }: { r: StarRow }) {
+function StarBoardRow({ n, r }: { n: number; r: StarRow }) {
   const long = r.side > 0;
   const day = r.mark_px && r.prev_day_px ? r.mark_px / r.prev_day_px - 1 : null;
   const entry = r.entry_px ?? r.px;
   const profit = entry && r.mark_px ? r.side * (r.mark_px / entry - 1) : null;
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
+      <td className="w-8 px-2 py-2.5 text-right font-mono text-[11px] text-muted tabular-nums">{n}</td>
       <Td>
         <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
       </Td>
@@ -189,7 +190,7 @@ function StarBoardRow({ r }: { r: StarRow }) {
   );
 }
 
-function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
+function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
   const long = r.side > 0;
   const px = r.mark_px;
   const day = px && r.prev_day_px ? px / r.prev_day_px - 1 : null;
@@ -209,6 +210,7 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
 
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
+      <td className="w-8 px-2 py-2.5 text-right font-mono text-[11px] text-muted tabular-nums">{n}</td>
       <Td>
         <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
       </Td>

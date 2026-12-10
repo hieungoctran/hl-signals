@@ -128,7 +128,7 @@ export function AddTicker({ coins, watched, onAdd, limit }: { coins: Map<string,
 }
 
 /** A watched ticker: live price and what top traders are doing; status mirrors the setup engine if it has one. */
-export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinRow; setup?: { kind: "open" | "watch"; r: SetupRow }; onRemove: () => void }) {
+export function WatchRow({ n, coin, c, setup, onRemove }: { n: number; coin: string; c?: CoinRow; setup?: { kind: "open" | "watch"; r: SetupRow }; onRemove: () => void }) {
   const px = c?.mark_px ?? setup?.r.mark_px ?? null;
   const prev = c?.prev_day_px ?? setup?.r.prev_day_px ?? null;
   const day = px && prev ? px / prev - 1 : null;
@@ -143,6 +143,7 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
 
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
+      <td className="w-8 px-2 py-2.5 text-right font-mono text-[11px] text-muted tabular-nums">{n}</td>
       <Td>
         <span className="flex items-center gap-2">
           <TickerLink coin={coin} />
