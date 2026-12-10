@@ -15,9 +15,9 @@ type Market = "all" | "crypto" | "stocks";
 
 /** Everything worth judging a signal on, worked out from its row. */
 function measure(r: SetupRow) {
-  const entry = r.entry!, stop = r.stop!, target = r.target!;
+  const entry = r.entry!, stop = r.stop0 ?? r.stop!, target = r.target!;
   const s = r.side;
-  const risk = s * (entry - stop) / entry;      // fraction lost if stopped
+  const risk = s * (entry - stop) / entry;      // fraction lost at the first stop (ladder trades move theirs up)
   const reward = s * (target - entry) / entry;  // fraction made at target
   const open = r.state === "entry";
   const last = open ? r.mark_px ?? entry : r.exit_px ?? entry;
@@ -52,7 +52,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
   const rs = closed.map(({ m }) => m.r).filter((x): x is number => x !== null);
   const rets = closed.map(({ m }) => m.ret).filter((x): x is number => x !== null);
   const wins = rets.filter((x) => x > 0).length;
-  const targets = closed.filter(({ row }) => row.outcome === "hit_target").length;
+  const targets = closed.filter(({ row }) => row.outcome === "hit_target" || row.outcome === "locked_profit").length;
   const sumR = rs.reduce((a, x) => a + x, 0);
 
   return (
@@ -119,7 +119,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
         </div>
       )}
       <p className="border-t border-line px-5 py-3 text-xs text-muted">
-        R = result measured in units of the risk taken: −1R is a full stop-out, +0.5R is a target hit at R:R 0.5.
+        R = result measured in units of the risk taken: −1R is a full stop-out. Stocks: all out at +0.5R. Crypto: no fixed target; at +1R the stop locks +0.5R, at +1.5R it locks +1R, and so on.
         Best · worst = furthest the price moved for and against the trade while it was open.
         P/L for open signals is at the current price.
       </p>

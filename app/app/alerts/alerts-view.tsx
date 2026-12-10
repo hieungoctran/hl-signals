@@ -19,6 +19,7 @@ const FREE_WATCH = 3;
 const DAY = 86_400_000;
 const CLOSED: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "TARGET HIT", cls: "text-long" },
+  locked_profit: { label: "PROFIT LOCKED", cls: "text-long" },
   hit_stop: { label: "STOPPED OUT", cls: "text-short" },
   expired: { label: "EXPIRED", cls: "text-muted" },
   closed_early: { label: "CLOSED", cls: "text-muted" },

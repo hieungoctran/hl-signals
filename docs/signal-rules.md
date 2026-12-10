@@ -74,6 +74,26 @@ Code: `STAR_RULE` trong `worker/fresh-rules.ts`. Ghi vào bảng `setups`, khôn
 - Chốt lời +0.5 / cắt lỗ −0.5 × biến động ngày, giữ tối đa 72h. Mỗi mã 1 lệnh, nghỉ 12h giữa hai lần vào.
 - Backtest: đúng 73% (vào ngẫu nhiên với cùng mức chốt lời/cắt lỗ chỉ đúng khoảng 49%), nhưng chỉ có 22 lệnh, hai nửa dữ liệu lần lượt 82% / 64%. Chỉ bật cho người dùng nếu live giữ được ≥ 70%.
 
+## Cách thoát lệnh Alerts (từ 10/12/2026)
+
+R = khoảng cắt lỗ ban đầu (1 lần biến động ngày).
+- **Stocks:** chốt **toàn bộ ở +0.5R**, cắt lỗ −1R, giữ tối đa 72 giờ.
+- **Crypto: khóa lời bậc thang, không giới hạn thời gian.**
+  - Cắt lỗ −1R, không có mục tiêu chốt cố định.
+  - Đạt +1R thì dời cắt lỗ lên **+0.5R**, đạt +1.5R thì lên +1R, đạt +2R thì lên +1.5R… (mỗi bậc 0.5R).
+  - Lệnh chỉ đóng khi chạm cắt lỗ. Nếu cắt lỗ lúc đó đã ở vùng lời, kết quả ghi là "Profit locked".
+  - Trên trang Alerts, cột STOP là mức cắt lỗ hiện tại, cột TARGET là giá mà ở đó cắt lỗ sẽ được dời lên bậc tiếp theo.
+  - Backtest 10 ngày: tổng lời crypto +14.9R so với +7.8R khi chốt ở +0.5R. Nhưng toàn bộ phần lời thêm đến từ giai đoạn có xu hướng mạnh; ở giai đoạn đi ngang, bậc thang thua (−0.40R/lệnh, đúng 33%). Winrate sẽ thấp hơn trước (khoảng 60%), đổi lại có lệnh lời lớn.
+
+## So sánh cách thoát lệnh: chạy ẨN cho lệnh Alerts
+
+Code: `worker/exit-shadow.ts`, bảng `setup_exits`. Xem kết quả bằng `npm run fresh:report`. Lệnh hiện cho người dùng **vẫn giữ** cách thoát cũ: chốt lời +0.5R, cắt lỗ −1R, giữ tối đa 72h.
+
+Mỗi lệnh Alerts mới (từ 10/12/2026) được theo dõi thêm theo 2 cách (với crypto, bậc thang có giới hạn 72h, để so với bản không giới hạn đang chạy thật) (R = khoảng cắt lỗ):
+- **Bậc thang (`ladder`):** không đặt mục tiêu chốt lời. Đạt +1R thì khóa +0.5R, đạt +1.5R thì khóa +1R, đạt +2R thì khóa +1.5R… (mỗi bậc 0.5R). Giữ tối đa 72h.
+- **Chốt nửa + bậc thang (`half_ladder`):** chốt một nửa ở +0.5R và dời cắt lỗ phần còn lại về hoà vốn, rồi chạy bậc thang như trên.
+- Backtest 10 ngày: bậc thang gấp đôi lời crypto khi có xu hướng mạnh, nhưng thua ở giai đoạn đi ngang; với stocks thì kém hơn. Cần dữ liệu live để quyết.
+
 ## Điểm Trust (chất lượng điểm vào lệnh): chạy ẨN, chưa dùng cho Alerts
 
 Code: `worker/trust.ts`, bảng `trader_trades`, cột `traders.trust` / `trust_n`. Xem ở trang Traders (cột Trust) và trong chú thích khi rê chuột vào dòng ★.
@@ -173,6 +193,8 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Crypto trên Alerts chuyển sang **khóa lời bậc thang, không giới hạn thời gian**; stocks giữ chốt hết ở +0.5R | Theo quyết định của chủ sản phẩm, sau backtest |
+| 2026-12-10 | Chạy ẩn 2 cách thoát lệnh (bậc thang, chốt nửa + bậc thang) song song với Alerts | Backtest chưa đủ chắc; so trên dữ liệu thật |
 | 2026-12-10 | Danh sách trader cập nhật **mỗi ngày lúc 07:00 (giờ VN)**, giữ cố định trong ngày. Loại trader lỗ 30 ngày, lỗ quá 10% trong 7 ngày, tụt dưới hạng 240, hoặc đã rút hết tiền. Thêm trader điểm cao nhất. Có nhật ký thay đổi ở trang Traders | Trước đây danh sách đổi mỗi 30 phút, gây xáo trộn và lệnh mở giả |
 | 2026-12-10 | Thêm điểm Trust chạy ẩn; sửa lỗi lệnh mở giả khi trader bị bỏ rồi được thêm lại trong lúc đang chờ đọc | Backtest Trust chưa có khả năng dự báo; lỗi lệnh giả làm sai dữ liệu "vừa mở lệnh" |
 | 2026-12-10 | Thêm quy tắc chạy ẩn "★ + giá xác nhận 4h" (crypto) | Backtest: lợi thế khoảng +24 điểm so với vào ngẫu nhiên, nhưng mẫu nhỏ |

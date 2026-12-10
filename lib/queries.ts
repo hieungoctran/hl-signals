@@ -312,6 +312,8 @@ export type SetupRow = {
   underwater: number | null; adders: number | null; cutters: number | null; closed_at: number | null;
   exit_px: number | null; outcome: string | null; ret: number | null; ret_1h: number | null; ret_4h: number | null;
   ret_24h: number | null; hi: number | null; lo: number | null; mark_px: number | null; prev_day_px: number | null;
+  /** First stop of a ladder trade (its stop moves up as profit is locked); R is measured from it. */
+  stop0?: number | null;
 };
 export type SetupStats = {
   params_id: string; watched: number; entries: number; closed: number; target: number; stop: number;
@@ -350,7 +352,7 @@ export function getSetups() {
   const history = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
     WHERE s.entry_at IS NOT NULL AND ${live} ORDER BY s.entry_at DESC LIMIT 600`, ...LIVE_SETUP_IDS);
   const stats = all<SetupStats>(`SELECT params_id, COUNT(*) watched, SUM(entry_at IS NOT NULL) entries,
-      SUM(outcome IN ('hit_target','hit_stop','expired','closed_early')) closed, SUM(outcome = 'hit_target') target,
+      SUM(outcome IN ('hit_target','hit_stop','expired','closed_early','locked_profit')) closed, SUM(outcome IN ('hit_target','locked_profit')) target,
       SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
       SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
     FROM setups GROUP BY params_id ORDER BY params_id`);

@@ -22,12 +22,21 @@ export type FreshRule = {
   minBias: number;       // their score-weighted consensus
   freshH: number;        // a position is fresh if it was opened or flipped this recently
   minFresh: number;      // fresh positions needed
-  tpK: number; slK: number; maxH: number;
+  tpK: number; slK: number;
+  maxH: number;          // 0 = no time limit
+  /** target: all out at +tpK (R:R tpK/slK). ladder: no target; at +1R the stop locks +0.5R, then +0.5R per 0.5R. */
+  exit: "target" | "ladder";
 };
 
+/** The profit-lock ladder, in R (R = the first stop's distance). */
+export const LADDER = { start: 1, step: 0.5, gap: 0.5 };
+/** Stop (in R) the ladder allows after the best price reached peakR: −1 until +1R, then locks in 0.5R steps. */
+export const ladderStop = (peakR: number) =>
+  peakR < LADDER.start ? -1 : LADDER.start + Math.floor((peakR - LADDER.start) / LADDER.step + 1e-9) * LADDER.step - LADDER.gap;
+
 export const FRESH_RULES: FreshRule[] = [
-  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 72 },
-  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 72 },
+  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
+  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 72, exit: "target" },
 ];
 
 /**
@@ -36,7 +45,13 @@ export const FRESH_RULES: FreshRule[] = [
  * Backtest (Dec 10): 73% win vs ~49% for random entries with the same exits, but only 22 trades and 82% / 64%
  * in the two halves, so it runs hidden until live data says more.
  */
-export const STAR_RULE = { id: "star:crypto:v1", market: "crypto" as Market, momH: 4, tpK: 0.5, slK: 0.5, maxH: 72 };
+export const STAR_RULE = { id: "star:crypto:v1", market: "crypto" as Market, momH: 4, tpK: 0.5, slK: 0.5, maxH: 72, exit: "target" as const };
+
+/** stop0: the first stop, kept while a ladder trade's stop moves up (R is measured from it). */
+export function ensureFreshColumns(db: DatabaseSync) {
+  if (!(db.prepare("PRAGMA table_info(setups)").all() as { name: string }[]).some((c) => c.name === "stop0"))
+    db.exec("ALTER TABLE setups ADD COLUMN stop0 REAL");
+}
 
 /** One-time wipe of the Alerts data before the switch to these rules (Dec 10, 2026). Signals are not touched. */
 export function resetAlertsOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
@@ -83,9 +98,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   for (const q of pos) (byCoin.get(q.coin) ?? byCoin.set(q.coin, []).get(q.coin)!).push(q);
 
   const ids = [...FRESH_RULES.map((r) => r.id), STAR_RULE.id];
-  const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl FROM setups
+  const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl,
+      COALESCE(stop0, stop) sl0, hi, lo FROM setups
     WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
-    { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number }[];
+    { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number;
+      sl0: number; hi: number | null; lo: number | null }[];
   // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest).
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
   for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE entry_at >= ? AND params_id IN (${ids.map(() => "?").join(",")})`)
@@ -94,7 +111,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
-    stop, target, rr, crowd, adders, hi, lo) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?)`);
+    stop, target, rr, crowd, adders, hi, lo, stop0) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  const trail = db.prepare(`UPDATE setups SET stop=?, target=?, hi=?, lo=?, rr=${LADDER.start}, stop0=COALESCE(stop0, ?) WHERE id=?`);
   let opened = 0, closed = 0;
 
   tx(() => {
@@ -104,9 +122,18 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!rule || !px) continue;
       const s = r.side;
       let outcome: string | null = null, exit = px;
-      if (s * (px - r.sl) <= 0) { outcome = "hit_stop"; exit = r.sl; }
-      else if (s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
-      else if (now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
+      if (s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
+      else if (rule.exit === "target" && s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
+      else if (rule.maxH > 0 && now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
+      else if (rule.exit === "ladder") {
+        // Move the stop up the ladder from the best price so far; target = the price where it next moves.
+        const R = Math.abs(r.entry - r.sl0);
+        const hi = Math.max(r.hi ?? r.entry, px), lo = Math.min(r.lo ?? r.entry, px);
+        const peakR = (s > 0 ? hi - r.entry : r.entry - lo) / R;
+        const stopR = Math.max(ladderStop(peakR), s * (r.sl - r.entry) / R);
+        const nextR = peakR < LADDER.start ? LADDER.start : stopR + LADDER.gap + LADDER.step;
+        trail.run(r.entry + s * stopR * R, r.entry + s * nextR * R, hi, lo, r.sl0, r.id);
+      }
       if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); closed++; }
     }
 
@@ -132,8 +159,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         if (fresh < rule.minFresh || !fwt || sgn(fw) !== side) continue;
         const vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
         if (!vol) continue;
-        insert.run(rule.id, coin, side, now, now, px, px, px, px * (1 - side * rule.slK * vol), px * (1 + side * rule.tpK * vol),
-          rule.tpK / rule.slK, counted.length, fresh, px, px);
+        const stop = px * (1 - side * rule.slK * vol);
+        // Ladder trades show the first rung (+1R, where the stop starts locking profit) as their target.
+        const target = rule.exit === "ladder" ? px * (1 + side * LADDER.start * rule.slK * vol) : px * (1 + side * rule.tpK * vol);
+        insert.run(rule.id, coin, side, now, now, px, px, px, stop, target,
+          rule.exit === "ladder" ? LADDER.start : rule.tpK / rule.slK, counted.length, fresh, px, px, stop);
         openKey.add(`${rule.id}|${coin}`);
         opened++;
       }
@@ -150,8 +180,9 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!then || sgn(px / then.px - 1) !== st.side) continue; // price must already move their way
       const vol = dailyVol(pts, now);
       if (!vol) continue;
-      insert.run(STAR_RULE.id, st.coin, st.side, now, now, px, px, px, px * (1 - st.side * STAR_RULE.slK * vol),
-        px * (1 + st.side * STAR_RULE.tpK * vol), STAR_RULE.tpK / STAR_RULE.slK, st.n, st.n, px, px);
+      const sstop = px * (1 - st.side * STAR_RULE.slK * vol);
+      insert.run(STAR_RULE.id, st.coin, st.side, now, now, px, px, px, sstop,
+        px * (1 + st.side * STAR_RULE.tpK * vol), STAR_RULE.tpK / STAR_RULE.slK, st.n, st.n, px, px, sstop);
       openKey.add(`${STAR_RULE.id}|${st.coin}`);
       opened++;
     }

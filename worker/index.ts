@@ -4,8 +4,9 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
+import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
 import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
@@ -50,6 +51,8 @@ const db = openDb();
 ensureScoreTables(db);
 resetAlertsOnce(db, (...a: unknown[]) => console.log(...a));
 ensureTrustTables(db);
+ensureFreshColumns(db);
+ensureExitShadow(db);
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
@@ -736,6 +739,8 @@ async function main() {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
       const fr = updateFreshRules(db, tx); // the Alerts page
+      const xs = updateExitShadow(db, tx); // ladder exits, compared in the background
+      if (xs) log(`exit shadow: ${xs} closed`);
       const tr = updateTrust(db, tx); // entry-quality grading, background only
       if (tr.opened || tr.graded) log(`trust: ${tr.opened} new trades, ${tr.graded} graded`);
       if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
