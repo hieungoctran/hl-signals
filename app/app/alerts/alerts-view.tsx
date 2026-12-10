@@ -21,7 +21,7 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "TARGET HIT", cls: "text-long" },
   hit_stop: { label: "STOPPED OUT", cls: "text-short" },
   expired: { label: "EXPIRED", cls: "text-muted" },
-  closed_early: { label: "CLOSED EARLY", cls: "text-muted" },
+  closed_early: { label: "CLOSED", cls: "text-muted" },
 };
 
 /** One table, one row per symbol, grouped like a signal board: entries, then watching, then recently closed. */
