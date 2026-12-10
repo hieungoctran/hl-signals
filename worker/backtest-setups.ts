@@ -235,14 +235,14 @@ export function replaySetups(db: DatabaseSync, hours: number[], now: number, log
         else if (r.action === "enter" && s) {
           const tr: Trade = { coin, side: s.side, watchAt: watch!.at, entryAt: t, plan: r.plan, s,
             exitAt: null, exitPx: null, outcome: null, ret: null, ret24: null };
-          const last = Math.min(T - 1, i + p.expiryH);
+          const last = p.expiryH > 0 ? Math.min(T - 1, i + p.expiryH) : T - 1;
           let j = i + 1;
           for (; j <= last; j++) {
             if (!(b.close[j] > 0)) continue;
             const o = checkExit(s.side, r.plan, b.high[j], b.low[j]);
             if (o) { tr.outcome = o; tr.exitPx = o === "hit_target" ? r.plan.target : r.plan.stop; tr.exitAt = hours[j] + HOUR; break; }
           }
-          if (!tr.outcome && i + p.expiryH < T) { tr.outcome = "expired"; tr.exitPx = b.close[last]; tr.exitAt = hours[last] + HOUR; j = last; }
+          if (!tr.outcome && p.expiryH > 0 && i + p.expiryH < T) { tr.outcome = "expired"; tr.exitPx = b.close[last]; tr.exitAt = hours[last] + HOUR; j = last; }
           if (tr.exitPx) tr.ret = s.side * (tr.exitPx / r.plan.entry - 1);
           if (i + 24 < T && b.close[i + 24] > 0) tr.ret24 = s.side * (b.close[i + 24] / r.plan.entry - 1);
           trades.push(tr);

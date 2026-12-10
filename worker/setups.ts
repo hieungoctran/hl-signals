@@ -19,7 +19,7 @@ export type SetupParams = {
   minRR: number;        // reward/risk to the target
   targetFrac: number;   // target sits this far from price to the crowd's avg entry (1 = their break-even)
   maxRR: number;        // ...but never more than this many R away (0 = no cap)
-  expiryH: number;      // a trade that hits neither target nor stop is closed after this
+  expiryH: number;      // a trade that hits neither target nor stop is closed after this (0 = never)
   watchH: number;       // drop a "watching" setup that never triggers after this
 };
 
@@ -27,8 +27,9 @@ export type SetupParams = {
 // Target: 85% of the way to the crowd's break-even, capped where 90% of top traders' profit-taking
 // had already happened (Dec 2026 fills: crypto ~3.3R, stocks ~2.7R; rounded down).
 export const LIVE_SETUP_PARAMS: Record<Market, SetupParams> = {
-  crypto: { minTraders: 5, minBias: 0.5, dipK: 0.25, minUnder: 0.5, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 3, expiryH: 48, watchH: 24 },
-  stocks: { minTraders: 3, minBias: 0.5, dipK: 0.25, minUnder: 0.7, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 2.5, expiryH: 48, watchH: 24 },
+// Dec 10: stocks need 50% underwater (was 70%), no 48h expiry, and entry also allowed right at a fresh extreme.
+  crypto: { minTraders: 5, minBias: 0.5, dipK: 0.25, minUnder: 0.5, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 3, expiryH: 0, watchH: 24 },
+  stocks: { minTraders: 3, minBias: 0.5, dipK: 0.25, minUnder: 0.5, reactH: 6, stabilizeH: 2, lowH: 12, stopBufK: 0.25, minRR: 1.5, targetFrac: 0.85, maxRR: 2.5, expiryH: 0, watchH: 24 },
 };
 
 /** Settings scored side by side in the background, to compare on real data. */
@@ -37,7 +38,7 @@ export const SHADOW_SETUP_PARAMS: { market: Market; p: SetupParams }[] = [
   { market: "crypto", p: { ...LIVE_SETUP_PARAMS.crypto, minUnder: 0.7 } },
   { market: "crypto", p: { ...LIVE_SETUP_PARAMS.crypto, minTraders: 8 } },
   { market: "stocks", p: LIVE_SETUP_PARAMS.stocks },
-  { market: "stocks", p: { ...LIVE_SETUP_PARAMS.stocks, minUnder: 0.5 } },
+  { market: "stocks", p: { ...LIVE_SETUP_PARAMS.stocks, minUnder: 0.7 } }, // the old live setting: keeps its open trades managed
   { market: "stocks", p: { ...LIVE_SETUP_PARAMS.stocks, minTraders: 5 } },
 ];
 
@@ -77,6 +78,9 @@ export const capitulating = (s: CoinState) => s.cutters > s.adders && s.sizeChan
 /** Price stopped making new extremes against the crowd. */
 export const stabilized = (s: CoinState, p: SetupParams) => s.extremeAgeH >= p.stabilizeH;
 
+/** Confluence: price is printing the extreme right now (a fresh low when buying, a fresh high when selling). */
+export const atExtreme = (s: CoinState) => s.extremeAgeH <= 1;
+
 export function tradePlan(s: CoinState, p: SetupParams): TradePlan | null {
   if (s.crowdEntry === null) return null;
   const buf = p.stopBufK * s.volDaily * s.px;
@@ -109,7 +113,7 @@ export function step(state: { since: number } | null, s: CoinState | null, p: Se
   if (capitulating(s)) return { action: "drop", reason: "capitulated" };
   if (s.crowdEntry !== null && s.side * (s.crowdEntry - s.px) <= 0) return { action: "drop", reason: "recovered" };
   if (now - state.since > p.watchH * 3_600_000) return { action: "drop", reason: "timed out" };
-  if (defended(s) && stabilized(s, p)) {
+  if (defended(s) && (stabilized(s, p) || atExtreme(s))) {
     const plan = tradePlan(s, p);
     if (plan && plan.rr >= p.minRR) return { action: "enter", plan };
   }

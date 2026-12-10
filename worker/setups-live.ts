@@ -139,7 +139,7 @@ export function updateSetups(db: DatabaseSync, tx: (fn: () => void) => void, log
             // Opened before targets were capped: too far-fetched to keep, so close it at the market.
             close.run(now, px, "closed_early", signedReturn(row.side, plan.entry, px), row.id);
             log(`${tag} closed early, R:R ${plan.rr.toFixed(1)} (${(signedReturn(row.side, plan.entry, px) * 100).toFixed(1)}%)`);
-          } else if (now - row.entry_at! > p.expiryH * HOUR) {
+          } else if (p.expiryH > 0 && now - row.entry_at! > p.expiryH * HOUR) {
             close.run(now, px, "expired", signedReturn(row.side, plan.entry, px), row.id);
             log(`${tag} expired (${(signedReturn(row.side, plan.entry, px) * 100).toFixed(1)}%)`);
           } else range.run(hi, lo, row.id);

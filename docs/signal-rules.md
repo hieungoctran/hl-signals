@@ -1,0 +1,141 @@
+# Bộ quy tắc phát tín hiệu của OtterSpeed
+
+> **Tài liệu cốt lõi của sản phẩm.** Người dùng trả tiền vì tin vào các tín hiệu này. Mỗi lần đổi một ngưỡng
+> hay một điều kiện thì cập nhật file này **trong cùng commit**, và ghi vào [Nhật ký thay đổi](#nhật-ký-thay-đổi)
+> lý do cùng số liệu backtest đã dùng để quyết định.
+
+Khi tài liệu và code khác nhau, **code là chuẩn**:
+
+| Phần | File | Hằng số |
+|---|---|---|
+| Chọn trader | `worker/index.ts` | `TOP_N`, `STOCK_N`, `MIN_ACCOUNT_VALUE`, `MAX_TURNOVER` |
+| Điểm trader | `worker/trader-score.ts` | `MIN_TRADES`, `CONFIDENT_TRADES`, các trọng số trong `rerank()` |
+| Signals (đồng thuận) | `worker/signals.ts` | `LIVE_PARAMS`, `step()` |
+| Alerts (Defended dip) | `worker/setups.ts`, `worker/setups-live.ts` | `LIVE_SETUP_PARAMS`, `MAX_OPEN_RR` |
+
+Worker và backtest dùng **chung** các hàm quy tắc trên, nên kết quả backtest phản ánh đúng những gì chạy live.
+
+---
+
+## Bước 0: Chọn trader để theo dõi (dùng chung cho mọi tín hiệu)
+
+Trader lấy từ leaderboard của Hyperliquid và phải đạt **tất cả** các điều kiện sau:
+
+- [ ] Tài khoản có ít nhất **$50.000**.
+- [ ] Đang **lời** cả tháng này lẫn từ trước đến nay, tính cả theo số tiền (PnL) và theo % (ROI).
+- [ ] Không phải bot: khối lượng giao dịch trong tháng **≤ 200 lần** số vốn.
+- [ ] Hệ thống theo dõi **200 trader crypto** và **80 trader stocks** (các trader từng giữ mã `xyz:` trong 7 ngày gần nhất).
+
+### Điểm trader (0–100)
+
+Điểm tính từ **cách** trader giao dịch, không tính theo khối lượng hay số tiền, vì khối lượng chỉ cho biết ai là cá voi chứ không cho biết ai giỏi. Mỗi trader được chấm từ lịch sử lệnh 30 ngày (`userFills`). Một "lệnh" là một lần thoát vị thế; các lệnh đóng trên cùng một mã cách nhau dưới 1 giờ được gộp làm một.
+
+| Thành phần | Trọng số | Cách đo |
+|---|---|---|
+| Thâm niên | 25% | ½ × thứ hạng tuổi tài khoản + ½ × tỉ lệ số ngày có giao dịch trong 30 ngày |
+| Số lệnh × tỉ lệ thắng | 35% | tỉ lệ thắng đã làm mượt (thắng+1)/(lệnh+2) × hệ số theo số lệnh (đủ ở 50 lệnh) |
+| Đa dạng mã | 20% | số mã hiệu dụng, tức exp(entropy) của phân bố lệnh theo mã |
+| Thời gian giữ lệnh | 20% | tỉ lệ lệnh đóng trong **≤ 3 ngày** |
+
+- Điểm cuối là **thứ hạng** của tổng có trọng số, so trong nhóm trader có **≥ 10 lệnh**, rồi nhân với min(1, số lệnh / 20).
+- Dưới 10 lệnh thì điểm tối đa là **49**. Ví dụ: 2 lệnh chỉ được khoảng 3 điểm. Phải có từ 20 lệnh trở lên mới đạt điểm tối đa.
+- Điểm này là **trọng số** của từng trader khi tính đồng thuận. Trader chưa được chấm tạm dùng ½ × điểm leaderboard cũ.
+- Mỗi trader được chấm lại sau 3 ngày. Mỗi vòng quét chấm 1 trader.
+
+---
+
+## Loại 1: Signals (đồng thuận), trang Signals
+
+**Đồng thuận** = (tổng điểm phe Long − tổng điểm phe Short) / tổng điểm, giá trị từ −1 đến +1.
+
+### Mở signal: đủ cả 3 điều kiện
+- [ ] Số trader đang giữ mã: **≥ 8** với crypto, **≥ 5** với stocks.
+- [ ] |Đồng thuận| **≥ 0.5**. Signal đi theo chiều của đồng thuận.
+- [ ] Có giá thị trường hợp lệ.
+
+### Đóng signal: chỉ cần 1 điều kiện
+- Số trader còn lại < 60% mức tối thiểu ("traders left").
+- Đồng thuận **đảo chiều** ("flipped").
+- |Đồng thuận| < **0.2** ("consensus faded").
+
+### Chấm kết quả
+Lời/lỗ theo chiều signal tại các mốc **1h, 4h, 24h** sau khi mở, cùng kết quả lúc đóng.
+
+### Gói Free
+Chỉ thấy **30%** số signal mạnh nhất của mỗi thị trường, và **trễ 1 giờ**.
+
+---
+
+## Loại 2: Alerts ("Defended dip": mua rẻ hơn cá mập), trang Alerts
+
+Ý tưởng: khi phần lớn top trader **đang lỗ nhưng vẫn giữ lệnh**, thị trường đang bán cho mình giá tốt hơn giá họ đã vào. Hệ thống không vào ngay. Nó chờ xem họ **bảo vệ lệnh** và chờ giá **ngừng chạy ngược**.
+
+| Tham số | Crypto | Stocks |
+|---|---|---|
+| Số trader tối thiểu cùng phe | 5 | 3 |
+| Đồng thuận tối thiểu | 0.5 | 0.5 |
+| Giá đi ngược giá vào TB của đám đông | ≥ 0.25 × biến động ngày | ≥ 0.25 × biến động ngày |
+| Tỉ lệ trader đang lỗ | ≥ 50% | ≥ 50% |
+| R:R tối thiểu | 1.5 | 1.5 |
+| Mục tiêu tối đa | 3R | 2.5R |
+
+### ① Watching (đang theo dõi): đủ cả 4 điều kiện
+- [ ] Đủ số trader cùng phe và đồng thuận ≥ 0.5.
+- [ ] Giá đã đi ngược giá vào trung bình (theo khối lượng) của đám đông ít nhất 0.25 × biến động ngày.
+- [ ] Đủ tỉ lệ trader đang lỗ, tính trên những người biết được giá vào.
+- [ ] Đám đông **không tháo chạy**. Tháo chạy nghĩa là số người cắt lệnh > số người gồng thêm, **và** tổng vị thế giảm > 25%.
+
+### ② Entry (báo điểm vào): đủ cả 3 điều kiện
+- [ ] **Bảo vệ lệnh** trong 6 giờ gần nhất: có ≥ 1 người gồng thêm, số người gồng thêm ≥ số người cắt, và tổng vị thế giảm không quá 10%.
+- [ ] **Thời điểm**, một trong hai:
+  - giá **ngừng tạo đáy/đỉnh mới** ít nhất **2 giờ**; hoặc
+  - **hợp lưu**: giá **vừa tạo** đáy (khi BUY) hoặc đỉnh (khi SELL) trong giờ vừa qua.
+- [ ] **R:R ≥ 1.5**. Kế hoạch lệnh như sau:
+  - **Vùng vào**: từ giá hiện tại đến giá trung bình của các lệnh gồng thêm gần đây.
+  - **Cắt lỗ**: ngoài đáy/đỉnh của 12 giờ gần nhất, cộng thêm khoảng đệm 0.25 × biến động ngày.
+  - **Mục tiêu**: đi được 85% quãng đường từ giá hiện tại về giá hoà vốn của đám đông, và không vượt quá mức R tối đa.
+
+### Bỏ theo dõi khi
+- Đám đông rời đi: còn < 60% số trader tối thiểu.
+- Đám đông tháo chạy.
+- Giá đã hồi về giá vào của đám đông.
+- Quá **24 giờ** mà chưa có điểm vào.
+
+### Kết thúc lệnh
+- Chạm **mục tiêu** (hit_target), hoặc chạm **cắt lỗ** (hit_stop).
+- Lệnh đang mở có R:R > **3** thì đóng ở giá thị trường, ghi là **Closed** (closed_early).
+
+### ★ Top trader
+Trader có điểm **≥ 95** mở lệnh mới hoặc đảo chiều lệnh: mã đó vào Watching trong **24 giờ**, gắn nhãn ★ TOP TRADER. Theo dõi kết thúc khi họ đóng lệnh hoặc đổi chiều. Tính năng chỉ bật khi đã chấm đủ **100 trader**.
+
+### Gói Free
+Thấy **2** điểm vào mới nhất, đầy đủ thông tin; phần còn lại bị khoá. Không có thông báo. Watchlist tối đa 3 mã.
+
+---
+
+## Đo độ tin cậy
+
+Cách đo bắt buộc trước khi đổi bất kỳ quy tắc nào:
+
+1. **Trừ biến động chung của thị trường.** Ví dụ: cả thị trường giảm 5% thì một signal SHORT giảm 5% không chứng tỏ được gì. Phải so với mức trung bình của cả thị trường trong cùng thời điểm.
+2. **Gộp các signal cùng giờ, cùng chiều thành một lần cược.** 30 mã cùng SHORT một lúc thực chất chỉ là một lần cược vào thị trường.
+3. **Chỉ số t ≥ 2** thì kết quả mới không phải may rủi. Cần ít nhất khoảng 20 lần cược độc lập.
+4. Backtest **thiên về lạc quan**, vì trader được chọn theo thành tích gần đây. Kết quả live mới là thước đo cuối cùng.
+
+Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fetch` để chỉ replay. Kết quả đang lưu ở `backtest-report.md`.
+
+### Hiện trạng (10/12/2026)
+- **Signals crypto**: có lợi thế thật nhưng nhỏ, khoảng +1–2% mỗi signal sau khi trừ biến động thị trường (t ≈ 2). Lúc này mọi signal crypto đều là SHORT.
+- **Signals stocks**: chưa có lợi thế rõ (t ≈ 1.3).
+- **Đang thử**: thêm điều kiện "giá đã đi đúng hướng signal so với thị trường trong 4 giờ qua". Trên dữ liệu 2–9/12: crypto t ≈ 3.2 sau 4h. Chưa áp dụng live.
+
+---
+
+## Nhật ký thay đổi
+
+| Ngày | Thay đổi | Lý do / số liệu |
+|---|---|---|
+| 2026-12-10 | Alerts: stocks cần ≥ 50% đang lỗ (trước là 70%); thêm cách vào "hợp lưu" (giá vừa tạo đáy/đỉnh); bỏ thoát lệnh sau 48h | Backtest 10 ngày, stocks: 14 → 21 lệnh, lời TB/lệnh +1.7%. Bỏ thoát sau 48h: lời TB +1.73% → +2.24%. Giữ "bảo vệ lệnh" vì bỏ đi thì tỉ lệ đúng giảm 64% → 55%. Không nâng lên 10 trader vì số lệnh giảm hơn một nửa mà không tốt hơn |
+| 2026-12-10 | Điểm trader nhân hệ số theo số lệnh; chỉ xếp hạng trong nhóm ≥ 10 lệnh (c99163d) | Trader 1–2 lệnh vẫn được điểm cao: vô lý |
+| 2026-12-10 | Điểm trader tính theo cách giao dịch (thâm niên, số lệnh × tỉ lệ thắng, đa dạng mã, giữ lệnh ≤ 3 ngày); ★ ≥ 95 vào Watching (32cca01) | Khối lượng giao dịch không phản ánh kỹ năng |
+| 2026-12 | Đóng lệnh Alerts có R:R > 3 ở giá thị trường (8358e76) | 90% lần chốt lời của top trader nằm dưới khoảng 3.3R (crypto) và 2.7R (stocks) |
