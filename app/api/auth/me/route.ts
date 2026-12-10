@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { currentUser, isAdmin } from "@/lib/auth";
+import { billingOf, currentUser, hasPaid, isAdmin } from "@/lib/auth";
+import { manageUrl } from "@/lib/whop";
 import { tierOf, viewAsOf } from "@/lib/entitlements";
 
 export async function GET() {
@@ -14,5 +15,7 @@ export async function GET() {
     trialEndsAt: viewAs === "trial" && u.trial_ends_at <= now ? now + 7 * 86_400_000 : u.trial_ends_at,
     premiumUntil: viewAs ? null : u.premium_until,
     isAdmin: isAdmin(u), tier: viewAs ?? tierOf(u), viewAs,
+    // Billing: the $9 first month is for accounts that never paid; a Whop subscription can be managed there.
+    paidBefore: hasPaid(u.id), billing: billingOf(u.id).membershipId ? { ...billingOf(u.id), manageUrl: manageUrl() } : null,
   } });
 }

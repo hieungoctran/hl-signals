@@ -5,7 +5,7 @@ import { AdminStats } from "./stats";
 
 type U = {
   id: number; username: string; email: string; created_at: number; trial_ends_at: number; premium_until: number | null;
-  subscription_status: string | null; tier: "trial" | "free" | "premium"; admin: boolean;
+  subscription_status: string | null; whop_membership_id: string | null; billing_period: string | null; tier: "trial" | "free" | "premium"; admin: boolean;
 };
 
 const date = (t: number | null) => (t ? new Date(t).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" }) : "—");
@@ -62,7 +62,7 @@ export function AdminUsers() {
       <section className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line">
-            <Th left>User</Th><Th left>Tier</Th><Th>Joined</Th><Th>Trial ends</Th><Th>Premium until</Th><Th>Give Premium</Th>
+            <Th left>User</Th><Th left>Tier</Th><Th>Joined</Th><Th>Trial ends</Th><Th>Premium until</Th><Th>Paid</Th><Th>Give Premium</Th>
           </tr></thead>
           <tbody>
             {shown.map((u) => (
@@ -72,6 +72,7 @@ export function AdminUsers() {
                 <Td>{date(u.created_at)}</Td>
                 <Td>{date(u.trial_ends_at)}</Td>
                 <Td>{date(u.premium_until)}</Td>
+                <Td>{u.whop_membership_id ? `Whop · ${u.billing_period === "year" ? "yearly" : "monthly"}${u.subscription_status && u.subscription_status !== "active" ? ` · ${u.subscription_status}` : ""}` : "—"}</Td>
                 <Td>
                   <span className="flex justify-end gap-1.5">
                     <button onClick={() => grant(u.username, 30)} className="btn btn-ghost btn-sm">+30 days</button>

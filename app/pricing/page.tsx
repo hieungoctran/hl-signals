@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo, TELEGRAM_URL, TelegramContact } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FREE_LIMITS, PRICES } from "@/lib/entitlements";
+import { whopReady } from "@/lib/whop";
 import { PricingCards } from "./pricing-cards";
 
 export const metadata = { title: "Pricing — OtterSpeed" };
@@ -41,7 +42,7 @@ export default function PricingPage() {
           <p className="text-muted">Start on Free. Upgrade when you want everything in real time.</p>
         </div>
 
-        <PricingCards monthly={PRICES.monthly} firstMonth={PRICES.firstMonth} yearly={PRICES.yearly} saving={yearlySaving} rows={ROWS} telegram={TELEGRAM_URL} />
+        <PricingCards canPay={whopReady()} monthly={PRICES.monthly} firstMonth={PRICES.firstMonth} yearly={PRICES.yearly} saving={yearlySaving} rows={ROWS} telegram={TELEGRAM_URL} />
 
         <section className="card overflow-hidden">
           <table className="w-full text-sm">

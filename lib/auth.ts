@@ -59,16 +59,30 @@ function usersDb(): DatabaseSync {
       user_id INTEGER NOT NULL,
       at      INTEGER NOT NULL,
       days    INTEGER NOT NULL,  -- <= 0 means removed
-      source  TEXT NOT NULL      -- admin | stripe
+      source  TEXT NOT NULL      -- admin | whop
     );
+    -- Whop payments that granted Premium, one row per payment (its id makes webhook retries harmless).
+    CREATE TABLE IF NOT EXISTS whop_payments (
+      id            TEXT PRIMARY KEY,  -- pay_…
+      user_id       INTEGER NOT NULL,
+      membership_id TEXT,              -- mem_…: renewals of the same subscription share it
+      period        TEXT NOT NULL,     -- month | year
+      amount        TEXT,
+      currency      TEXT,
+      at            INTEGER NOT NULL,
+      refunded_at   INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_whop_payments_user ON whop_payments(user_id);
+    CREATE INDEX IF NOT EXISTS idx_whop_payments_mem ON whop_payments(membership_id);
   `);
   const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("google_sub")) {
     db.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
     db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google ON users(google_sub)");
   }
-  // Premium: paid-through date plus the Stripe ids filled in by the billing webhook (phase 2).
-  for (const [col, type] of [["premium_until", "INTEGER"], ["stripe_customer_id", "TEXT"], ["stripe_subscription_id", "TEXT"], ["subscription_status", "TEXT"]]) {
+  // Premium: paid-through date, plus the billing fields the Whop webhook fills in.
+  for (const [col, type] of [["premium_until", "INTEGER"], ["stripe_customer_id", "TEXT"], ["stripe_subscription_id", "TEXT"], ["subscription_status", "TEXT"],
+    ["whop_membership_id", "TEXT"], ["billing_period", "TEXT"]]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   }
   return db;
@@ -244,10 +258,10 @@ export const clientIp = (req: Request) =>
 
 // ---------------------------------------------------------------- admin: accounts and manual Premium
 
-export type UserListRow = User & { subscription_status: string | null };
+export type UserListRow = User & { subscription_status: string | null; whop_membership_id: string | null; billing_period: string | null };
 
 export function listUsers(): UserListRow[] {
-  return usersDb().prepare(`SELECT id, username, email, created_at, trial_ends_at, premium_until, subscription_status
+  return usersDb().prepare(`SELECT id, username, email, created_at, trial_ends_at, premium_until, subscription_status, whop_membership_id, billing_period
     FROM users ORDER BY created_at DESC LIMIT 500`).all() as UserListRow[];
 }
 
@@ -261,6 +275,68 @@ export function grantPremium(username: string, days: number): User | null {
   d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
   d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(u.id, now, days, "admin");
   return getUserById(u.id);
+}
+
+// ---------------------------------------------------------------- billing (Whop)
+
+export type BillingPeriod = "month" | "year";
+const PERIOD_DAYS: Record<BillingPeriod, number> = { month: 30, year: 365 };
+
+/** Has this account ever paid? The discounted first month is for accounts that haven't. */
+export function hasPaid(userId: number): boolean {
+  return !!usersDb().prepare("SELECT 1 FROM whop_payments WHERE user_id = ? LIMIT 1").get(userId);
+}
+
+export type Billing = { membershipId: string | null; period: BillingPeriod | null; status: string | null };
+export function billingOf(userId: number): Billing {
+  const r = usersDb().prepare("SELECT whop_membership_id, billing_period, subscription_status FROM users WHERE id = ?").get(userId) as
+    { whop_membership_id: string | null; billing_period: BillingPeriod | null; subscription_status: string | null } | undefined;
+  return { membershipId: r?.whop_membership_id ?? null, period: r?.billing_period ?? null, status: r?.subscription_status ?? null };
+}
+
+export type PaymentResult = "granted" | "duplicate" | "unknown_user";
+
+/**
+ * A Whop payment went through: extend Premium by one period from whichever is later, now or the current end.
+ * The user comes from the checkout's metadata, or for renewals from the subscription seen before.
+ */
+export function applyWhopPayment(p: { paymentId: string; userId: number | null; membershipId: string | null; period: BillingPeriod;
+  amount: string | null; currency: string | null }): PaymentResult {
+  const d = usersDb();
+  if (d.prepare("SELECT 1 FROM whop_payments WHERE id = ?").get(p.paymentId)) return "duplicate";
+  let userId = p.userId && d.prepare("SELECT 1 FROM users WHERE id = ?").get(p.userId) ? p.userId : null;
+  if (!userId && p.membershipId) {
+    const r = d.prepare("SELECT user_id FROM whop_payments WHERE membership_id = ? ORDER BY at DESC LIMIT 1").get(p.membershipId) as { user_id: number } | undefined;
+    userId = r?.user_id ?? null;
+  }
+  if (!userId) return "unknown_user";
+  const now = Date.now(), days = PERIOD_DAYS[p.period];
+  const u = d.prepare("SELECT premium_until FROM users WHERE id = ?").get(userId) as { premium_until: number | null };
+  d.exec("BEGIN");
+  try {
+    d.prepare("INSERT INTO whop_payments(id, user_id, membership_id, period, amount, currency, at) VALUES(?,?,?,?,?,?,?)")
+      .run(p.paymentId, userId, p.membershipId, p.period, p.amount, p.currency, now);
+    d.prepare("UPDATE users SET premium_until = ?, whop_membership_id = COALESCE(?, whop_membership_id), billing_period = ?, subscription_status = 'active' WHERE id = ?")
+      .run(Math.max(now, u.premium_until ?? 0) + days * DAY, p.membershipId, p.period, userId);
+    d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(userId, now, days, "whop");
+    d.exec("COMMIT");
+  } catch (e) {
+    d.exec("ROLLBACK");
+    throw e;
+  }
+  return "granted";
+}
+
+/** A Whop payment was refunded or disputed: Premium ends now. Returns the user it applied to, if any. */
+export function revokeWhopPayment(paymentId: string, status: "refunded" | "disputed"): number | null {
+  const d = usersDb();
+  const r = d.prepare("SELECT user_id, refunded_at FROM whop_payments WHERE id = ?").get(paymentId) as { user_id: number; refunded_at: number | null } | undefined;
+  if (!r || r.refunded_at) return null;
+  const now = Date.now();
+  d.prepare("UPDATE whop_payments SET refunded_at = ? WHERE id = ?").run(now, paymentId);
+  d.prepare("UPDATE users SET premium_until = ?, subscription_status = ? WHERE id = ? AND premium_until > ?").run(now, status, r.user_id, now);
+  d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(r.user_id, now, 0, "whop");
+  return r.user_id;
 }
 
 /** Cap every account's trial at 7 days from signup (never lengthens one). Returns how many changed. */

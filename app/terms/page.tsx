@@ -18,7 +18,9 @@ export default function TermsPage() {
         <p>New accounts start on a Free plan with limited features. Premium is a paid
           subscription (monthly or yearly) shown on the <Link href="/pricing" className="underline">pricing page</Link>. It renews automatically
           until you cancel; when you cancel, Premium stays on until the end of the period you paid for. Prices may change, and we will tell
-          you before a change applies to your subscription.</p>
+          you before a change applies to your subscription. The discounted first month is once per person.</p>
+        <p>Payments are processed by Whop (whop.com), which handles your card, wallet or crypto details; we never see or store them.
+          You manage or cancel your subscription in your Whop account. Whop&apos;s own terms apply to the payment.</p>
         <p>Data comes from the Hyperliquid public API and may be delayed, incomplete or wrong. We may change or stop the service at any time.</p>
         <h2 id="privacy" className="pt-6 text-2xl font-extrabold tracking-tight">Privacy Policy</h2>
         <p>We store your username, email address, a hashed version of your password (never the password itself) and the time you accepted

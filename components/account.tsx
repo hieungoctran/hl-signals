@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 type Me = { username: string; email: string; trialEndsAt: number; premiumUntil?: number | null; isAdmin?: boolean;
-  tier?: "trial" | "free" | "premium"; viewAs?: "premium" | "trial" | "free" | null } | null;
+  tier?: "trial" | "free" | "premium"; viewAs?: "premium" | "trial" | "free" | null; paidBefore?: boolean;
+  billing?: { period: "month" | "year" | null; status: string | null; manageUrl: string } | null } | null;
 
 // One request per page load, shared by every button that needs to know.
 let mePromise: Promise<Me> | null = null;
@@ -91,8 +92,15 @@ export function AccountMenu() {
           <div className="my-1 border-t border-line" />
           <Link href="/pricing" className="block rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
             {me.tier === "premium" ? "Premium" : "Plans & pricing"}
-            {me.tier === "premium" && me.premiumUntil && <span className="block text-xs text-muted">until {new Date(me.premiumUntil).toLocaleDateString()}</span>}
+            {me.tier === "premium" && me.premiumUntil && <span className="block text-xs text-muted">
+              {me.billing?.status === "active" ? "renews" : "until"} {new Date(me.premiumUntil).toLocaleDateString()}
+            </span>}
           </Link>
+          {me.billing && (
+            <a href={me.billing.manageUrl} target="_blank" rel="noopener noreferrer" className="block rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              Manage subscription ↗
+            </a>
+          )}
           {me.isAdmin && <Link href="/app/admin" className="block rounded-lg px-3 py-2 text-sm hover:bg-surface-2">Admin · users</Link>}
           {me.isAdmin && (
             <div className="px-3 py-2">
@@ -127,6 +135,46 @@ function TierBadge({ tier, daysLeft }: { tier?: string; daysLeft: number | null 
     <Link href="/pricing" className={`${cls} bg-brand-soft text-brand`}>
       Free trial · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
     </Link>
+  );
+}
+
+// ---------------------------------------------------------------- after checkout
+
+/**
+ * Whop sends the buyer back with ?upgraded=1. The webhook usually lands within seconds: wait for Premium to show
+ * on the account, say so, and reload so every page drops its Free limits.
+ */
+export function UpgradedNotice() {
+  const [state, setState] = useState<"idle" | "waiting" | "done" | "slow">("idle");
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("upgraded")) return;
+    let alive = true, tries = 0;
+    const tick = async () => {
+      if (!alive) return;
+      const j = await fetch("/api/auth/me", { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { user: Me } | null;
+      if (!alive) return;
+      if (j?.user?.tier === "premium") {
+        setState("done");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("upgraded");
+        window.history.replaceState(null, "", url);
+        setTimeout(() => window.location.reload(), 2500);
+      } else if (++tries >= 20) setState("slow");
+      else setTimeout(tick, 3000);
+    };
+    setTimeout(() => { setState("waiting"); tick(); }, 0);
+    return () => { alive = false; };
+  }, []);
+  if (state === "idle") return null;
+  const text = {
+    waiting: "Payment received — switching your account to Premium…",
+    done: "Welcome to Premium 🎉 Everything is unlocked.",
+    slow: "Your payment is still being confirmed. Premium turns on by itself within a few minutes — refresh later.",
+  }[state];
+  return (
+    <div className={`border-b border-line px-4 py-2 text-center text-sm font-medium ${state === "done" ? "bg-brand-soft text-brand" : "bg-surface-2 text-muted"}`}>
+      {text}
+    </div>
   );
 }
 
