@@ -143,7 +143,6 @@ function LockedRow({ n }: { n: number }) {
       <td colSpan={10} className="px-4 py-3">
         <div className="flex flex-col items-center gap-2 text-center text-sm">
           <span className="font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
-          <span className="text-xs text-muted">Older entries with their entry, stop and target are Premium.</span>
           <UpgradeButton className="mt-1" />
         </div>
       </td>
