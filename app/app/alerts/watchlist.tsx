@@ -49,7 +49,7 @@ export function TickerLink({ coin }: { coin: string }) {
 }
 
 /** Search box with our own suggestion list (the browser's datalist looked broken and differs per browser). */
-export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRow>; watched: string[]; onAdd: (coin: string) => void }) {
+export function AddTicker({ coins, watched, onAdd, limit }: { coins: Map<string, CoinRow>; watched: string[]; onAdd: (coin: string) => void; limit?: number }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -77,6 +77,7 @@ export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRo
     if (!want) return;
     const exact = [...coins.keys()].find((c) => ticker(c).toUpperCase() === want || c.toUpperCase() === want);
     if (exact && watched.includes(exact)) setMsg(`${want} is already on your watchlist`);
+    else if (exact && limit !== undefined && watched.length >= limit) setMsg(`Free watches up to ${limit} tickers. Remove one, or go Premium for more.`);
     else if (exact) { onAdd(exact); setQ(""); setOpen(false); setMsg(""); }
     else setMsg(`No top trader holds ${want} right now`);
   };
@@ -171,3 +172,4 @@ export function EntryPx({ v }: { v: number | null }) {
   if (v === null || v === undefined) return <span className="text-muted">—</span>;
   return <span className="rounded-md border border-line bg-surface-2 px-1.5 py-0.5 font-bold text-fg">{price(v)}</span>;
 }
+

@@ -16,8 +16,10 @@ const ROWS: Row[] = [
   { label: "Top traders in each coin", free: "—", premium: "Size, entry, P&L, liquidation" },
   { label: "Crowd's average entry", free: "—", premium: "✓" },
   { label: "Consensus history", free: "24 hours", premium: "7 days" },
-  { label: "Alerts: entry, stop, target (beta)", free: "—", premium: "✓" },
-  { label: "Watchlist & browser notifications", free: "—", premium: "✓" },
+  { label: "Alerts: entry, stop, target (beta)", free: `${FREE_LIMITS.setups} newest`, premium: "All, real-time" },
+  { label: "Alert notifications & sound", free: "—", premium: "✓" },
+  { label: "Risk Management advice", free: "—", premium: "✓" },
+  { label: "Alerts watchlist", free: `${FREE_LIMITS.watchlist} tickers`, premium: "Unlimited" },
 ];
 
 export default function PricingPage() {

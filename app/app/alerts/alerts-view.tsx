@@ -9,8 +9,13 @@ import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
 import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
+import { FreeNote, UpgradeButton, type Gate } from "@/components/premium";
 
-type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[] };
+type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; gate?: Gate };
+
+/** Free limits written on this page; the server trims the entries (FREE_LIMITS in lib/entitlements). */
+const FREE_WATCH = 3;
+const FREE_ENTRIES = 2;
 
 const DAY = 86_400_000;
 const CLOSED: Record<string, { label: string; cls: string }> = {
@@ -33,6 +38,9 @@ export function AlertsView() {
   const closed = group(data.history.filter((r) => r.state === "closed" && (r.closed_at ?? 0) > now - DAY),
     (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
   const longs = open.filter((r) => r.side > 0).length;
+  const full = data.gate?.full ?? true;
+  const lockedOpen = data.gate?.locked.open ?? 0;
+  const watched = full ? watch.list : watch.list.slice(0, FREE_WATCH);
   const setupOf = (coin: string) => {
     const o = open.find((r) => r.coin === coin);
     if (o) return { kind: "open" as const, r: o };
@@ -66,10 +74,14 @@ export function AlertsView() {
             {now ? new Date(now).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
             <span className="text-muted">· updates every 15s</span>
           </span>
-          <NotifyButton />
+          {full ? <NotifyButton /> : <span>🔔 Notifications are Premium</span>}
         </div>
-        <AddTicker coins={coins} watched={watch.list} onAdd={watch.add} />
+        <AddTicker coins={coins} watched={watched} onAdd={watch.add} limit={full ? undefined : FREE_WATCH} />
       </div>
+
+      {!full && (
+        <FreeNote>Free shows the {FREE_ENTRIES} newest entry signals, without notifications, and up to {FREE_WATCH} watched tickers. Premium shows every entry the moment it triggers.</FreeNote>
+      )}
 
       {/* The board */}
       <section className="card overflow-hidden">
@@ -82,23 +94,24 @@ export function AlertsView() {
               </tr>
             </thead>
             <tbody>
-              {watch.list.length > 0 && <>
-                <GroupHead label="Your watchlist" n={watch.list.length} />
-                {watch.list.map((coin) => (
+              {watched.length > 0 && <>
+                <GroupHead label="Your watchlist" n={watched.length} />
+                {watched.map((coin) => (
                   <WatchRow key={coin} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
                 ))}
               </>}
-              <GroupHead label="Entry signals" n={open.length} />
-              {open.length === 0 && <EmptyRow text="No entry right now — you'll get a notification when one triggers." />}
-              {open.map((r) => <BoardRow key={r.id} r={r} kind="open" />)}
+              <GroupHead label="Entry signals" n={open.length + lockedOpen} />
+              {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
+              {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
+              {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
 
               <GroupHead label="Watching" n={watching.length} />
               {watching.length === 0 && <EmptyRow text="Nothing on watch." />}
-              {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" />)}
+              {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
 
               <GroupHead label="Closed · last 24h" n={closed.length} />
               {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
-              {closed.map((r) => <BoardRow key={r.id} r={r} kind="closed" />)}
+              {closed.map((r) => <BoardRow key={r.id} r={r} kind="closed" full={full} />)}
             </tbody>
           </table>
         </div>
@@ -127,11 +140,26 @@ function GroupHead({ label, n }: { label: string; n: number }) {
   );
 }
 
+/** Free: the open entries past the free ones, as one locked row. */
+function LockedRow({ n }: { n: number }) {
+  return (
+    <tr className="border-t border-line bg-brand-soft/30">
+      <td colSpan={10} className="px-4 py-3">
+        <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
+          <span className="flex items-center gap-2 font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
+          <span className="text-xs text-muted">Older entries with their entry, stop and target are Premium.</span>
+          <UpgradeButton />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 function EmptyRow({ text }: { text: string }) {
   return <tr className="border-t border-line"><td colSpan={10} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
 }
 
-function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" }) {
+function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
   const long = r.side > 0;
   const px = r.mark_px;
   const day = px && r.prev_day_px ? px / r.prev_day_px - 1 : null;
@@ -172,7 +200,9 @@ function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" 
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}
       </Td>
       <td className="px-3 py-2.5 whitespace-nowrap">
-        {kind === "open" && r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} />
+        {kind !== "open" ? <span className="text-muted">—</span>
+          : !full ? <a href="/pricing" title="Premium tells you when to move the stop and take profit" className="text-xs text-muted hover:text-brand">🔒 Premium</a>
+          : r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} />
           : <span className="text-muted">—</span>}
       </td>
     </tr>

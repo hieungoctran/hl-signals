@@ -23,6 +23,8 @@ export const FREE_LIMITS = {
   tickers: 10,                  // rows in All tickers
   events: 10,                   // rows in Live position changes
   eventDelayMs: 10 * 60_000,    // ...10 minutes behind
+  setups: 2,                    // Alerts: newest open entries shown in full; the rest are Premium
+  watchlist: 3,                 // Alerts watchlist tickers
 };
 
 export const PRICES = { monthly: 19.99, yearly: 200 };

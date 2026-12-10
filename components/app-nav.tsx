@@ -28,7 +28,6 @@ export function AppNav() {
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
               active ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
             {l.label}
-            {l.href === "/app/alerts" && me && me.tier !== "trial" && me.tier !== "premium" && <span className="ml-1 text-[10px]">🔒</span>}
           </Link>
         );
       })}

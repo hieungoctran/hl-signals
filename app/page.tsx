@@ -16,7 +16,7 @@ const FAQ: [string, string][] = [
   ["Does it cover US stocks?",
     "Yes. Hyperliquid lists US stocks, indices and commodities as perps (NVDA, TSLA, AAPL, the S&P 500, gold and more). We follow top traders there too, plus wallets that specialise in stocks."],
   ["What does it cost?",
-    "Every new account gets 7 days of Premium free. After that you can stay on Free — top signals an hour late, the 10 busiest markets and a delayed feed — or go Premium for $19.99/month or $200/year to get everything in real time, plus Alerts. See the pricing page for the full list."],
+    "Every new account gets 7 days of Premium free. After that you can stay on Free — top signals an hour late, the 2 newest Alerts, the 10 busiest markets and a delayed feed — or go Premium for $19.99/month or $200/year to get everything in real time, with alert notifications and risk management. See the pricing page for the full list."],
 ];
 
 export default function Landing() {
