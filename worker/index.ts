@@ -5,6 +5,7 @@
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
@@ -44,6 +45,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const db = openDb();
 ensureScoreTables(db);
 resetAlertsOnce(db, (...a: unknown[]) => console.log(...a));
+ensureTrustTables(db);
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
@@ -373,9 +375,15 @@ function classify(oldSzi: number, newSzi: number): string {
 }
 
 /** Poll one trader's book on one dex. Positions on the other dex are left untouched. */
-async function pollTrader(address: string, dex: Dex, firstTime: boolean) {
+async function pollTrader(address: string, dex: Dex, queuedFirstTime: boolean) {
   const state = await info<ClearinghouseState>({ type: "clearinghouseState", user: address, dex });
   const now = Date.now();
+  // Decide "first read" now, not when the job was queued: the trader may have left the list in between
+  // (positions wiped, last_polled reset), and reading them as known would turn their whole book into fake opens.
+  const t = db.prepare("SELECT active, last_polled, last_polled_xyz FROM traders WHERE address=?").get(address) as
+    { active: number; last_polled: number | null; last_polled_xyz: number | null } | undefined;
+  if (!t?.active) return; // dropped from the list while queued
+  const firstTime = queuedFirstTime || (dex === "" ? t.last_polled : t.last_polled_xyz) === null;
   const coinFilter = dex === "" ? "coin NOT LIKE '%:%'" : "coin LIKE ?";
   const filterArgs = dex === "" ? [] : [`${dex}:%`];
   const prev = new Map(
@@ -686,6 +694,8 @@ async function main() {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
       const fr = updateFreshRules(db, tx); // the Alerts page
+      const tr = updateTrust(db, tx); // entry-quality grading, background only
+      if (tr.opened || tr.graded) log(`trust: ${tr.opened} new trades, ${tr.graded} graded`);
       if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
     } catch (e) { log("setups failed:", (e as Error).message); }
     // Score a trader or two from their fills, and watch coins that a 90+ trader just opened.

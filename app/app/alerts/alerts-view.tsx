@@ -174,7 +174,7 @@ function StarBoardRow({ r }: { r: StarRow }) {
       <Td>{price(r.mark_px)}</Td>
       <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
       <Td>
-        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here`}>
+        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
           <span className="font-bold text-violet-fg">★ TOP TRADER</span>{" "}
           <span className={`text-[11px] font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span>
           <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>

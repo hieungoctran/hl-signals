@@ -40,6 +40,7 @@ export function TradersView() {
               <Th>ROI 7d</Th>
               <Th>PnL all-time</Th>
               <Th>Score</Th>
+              <Th>Trust</Th>
               <Th>Trades 30d</Th>
               <Th>Win rate</Th>
               <Th>Assets</Th>
@@ -65,6 +66,10 @@ export function TradersView() {
                 <Td>{t.fill_score === null || t.fill_score === undefined
                   ? <span className="text-muted" title="Not scored from trades yet">—</span>
                   : <span className={`font-semibold ${t.fill_score >= 0.9 ? "text-violet-fg" : ""}`}>{t.fill_score >= 0.9 ? "★ " : ""}{(t.fill_score * 100).toFixed(0)}</span>}</Td>
+                <Td>{t.trust === null || t.trust === undefined
+                  ? <span className="text-muted" title="No graded entries yet">—</span>
+                  : <span title={`Entry quality from ${t.trust_n} graded trade${t.trust_n === 1 ? "" : "s"} (50 = average)`}
+                      className={t.trust >= 60 ? "text-long" : t.trust <= 40 ? "text-short" : ""}>{t.trust.toFixed(0)}<span className="text-[10px] text-muted"> /{t.trust_n}</span></span>}</Td>
                 <Td muted={!t.st_trades}>{t.st_trades ?? "—"}</Td>
                 <Td>{t.st_trades ? pct((t.st_wins ?? 0) / t.st_trades, 0, false) : "—"}</Td>
                 <Td muted={!t.st_coins}>{t.st_coins ?? "—"}</Td>

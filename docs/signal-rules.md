@@ -74,6 +74,17 @@ Code: `STAR_RULE` trong `worker/fresh-rules.ts`. Ghi vào bảng `setups`, khôn
 - Chốt lời +0.5 / cắt lỗ −0.5 × biến động ngày, giữ tối đa 72h. Mỗi mã 1 lệnh, nghỉ 12h giữa hai lần vào.
 - Backtest: đúng 73% (vào ngẫu nhiên với cùng mức chốt lời/cắt lỗ chỉ đúng khoảng 49%), nhưng chỉ có 22 lệnh, hai nửa dữ liệu lần lượt 82% / 64%. Chỉ bật cho người dùng nếu live giữ được ≥ 70%.
 
+## Điểm Trust (chất lượng điểm vào lệnh): chạy ẨN, chưa dùng cho Alerts
+
+Code: `worker/trust.ts`, bảng `trader_trades`, cột `traders.trust` / `trust_n`. Xem ở trang Traders (cột Trust) và trong chú thích khi rê chuột vào dòng ★.
+- Mỗi lệnh **mở mới hoặc đảo chiều** mà worker thấy lúc diễn ra được theo dõi trong 72 giờ, hoặc tới khi trader đóng hay đảo lệnh. Đơn vị đo là biến động ngày của mã.
+  - **Vào đẹp (+1):** giá đi đúng chiều ≥ 1 lần trước khi ngược 0.5 lần (lời/rủi ro ≥ 2), và đang lời sau 1 giờ.
+  - **Vào tệ (−1):** giá ngược ≥ 1 lần trước khi đi đúng chiều được 0.5 lần.
+  - Còn lại: 0.
+- Trust = (số lệnh đẹp − số lệnh tệ) trong 30 ngày, lệnh mới nặng ký hơn (giảm một nửa sau 15 ngày). Kéo về mức trung bình bằng 5 lệnh ảo. Thang 0–100, 50 là trung bình.
+- Bỏ qua lệnh có giá vào cách giá hiện tại quá 0.5 lần biến động ngày (vị thế cũ, không phải lệnh mới).
+- **Backtest (10 ngày):** Trust ở nửa đầu **không dự báo được** nửa sau (tương quan ≈ 0; nhóm Trust cao còn vào lệnh tệ hơn). Vì vậy chỉ gom dữ liệu live. Chỉ đưa vào Alerts khi dữ liệu live cho thấy Trust giữ được qua thời gian.
+
 ## "Defended dip" (mua rẻ hơn cá mập): chạy ẨN từ 10/12/2026, không còn hiện trên Alerts
 
 Ý tưởng: khi phần lớn top trader **đang lỗ nhưng vẫn giữ lệnh**, thị trường đang bán cho mình giá tốt hơn giá họ đã vào. Hệ thống không vào ngay. Nó chờ xem họ **bảo vệ lệnh** và chờ giá **ngừng chạy ngược**.
@@ -162,6 +173,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Thêm điểm Trust chạy ẩn; sửa lỗi lệnh mở giả khi trader bị bỏ rồi được thêm lại trong lúc đang chờ đọc | Backtest Trust chưa có khả năng dự báo; lỗi lệnh giả làm sai dữ liệu "vừa mở lệnh" |
 | 2026-12-10 | Thêm quy tắc chạy ẩn "★ + giá xác nhận 4h" (crypto) | Backtest: lợi thế khoảng +24 điểm so với vào ngẫu nhiên, nhưng mẫu nhỏ |
 | 2026-12-10 | ★ Top trader: ngưỡng từ ≥ 95 xuống ≥ 90 (top 10%) | Theo yêu cầu |
 | 2026-12-10 | Alerts chuyển sang "Fresh agreement"; xoá toàn bộ dữ liệu Alerts cũ; Defended dip chuyển sang chạy ẩn | Bộ có winrate ≥ 70% ở cả hai nửa backtest. Theo yêu cầu: thử bộ mới với lịch sử sạch |

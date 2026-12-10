@@ -56,7 +56,7 @@ export function resetAlertsOnce(db: DatabaseSync, log: (...a: unknown[]) => void
 }
 
 /** Daily volatility from the 15-minute price history of the last 24h (same scaling as the setups). */
-function dailyVol(pts: { ts: number; px: number }[], now: number): number | null {
+export function dailyVol(pts: { ts: number; px: number }[], now: number): number | null {
   if (pts.length < 24) return null;
   const rets: number[] = [];
   for (let k = 1; k < pts.length; k++) if (pts[k].px > 0 && pts[k - 1].px > 0) rets.push(Math.log(pts[k].px / pts[k - 1].px));

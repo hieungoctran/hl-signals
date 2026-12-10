@@ -62,6 +62,8 @@ export type PositionRow = {
 
 export type TraderRow = {
   address: string;
+  /** Entry-quality score 0–100 (worker/trust.ts) and how many graded trades it rests on. */
+  trust?: number | null; trust_n?: number | null;
   fill_score?: number | null; st_trades?: number | null; st_wins?: number | null; st_coins?: number | null;
   st_held?: number | null; st_held_short?: number | null; st_first_at?: number | null; st_active_days?: number | null;
   display_name: string | null;
@@ -309,16 +311,16 @@ export type SetupStats = {
 const LIVE_SETUP_IDS = FRESH_RULES.map((r) => r.id);
 
 /** A coin a 90+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
-export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null;
+export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null; trust: number | null; trust_n: number | null;
   /** The star traders' own average entry price (size-weighted), from their live positions. */
   entry_px: number | null; mark_px: number | null; prev_day_px: number | null };
 
 function getStars(): StarRow[] {
   const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'star_watch'");
   if (!has?.n) return [];
-  return all<StarRow>(`SELECT w.coin, w.side, COUNT(DISTINCT w.address) traders, MAX(w.score) score, MIN(w.at) at,
+  return all<StarRow>(`SELECT w.coin, w.side, COUNT(DISTINCT w.address) traders, MAX(w.score) score, MIN(w.at) at, MAX(t.trust) trust, MAX(t.trust_n) trust_n,
       MIN(w.px) px, SUM(p.entry_px * ABS(p.szi)) / NULLIF(SUM(ABS(p.szi)), 0) entry_px, pr.mark_px, pr.prev_day_px
-    FROM star_watch w LEFT JOIN prices pr ON pr.coin = w.coin
+    FROM star_watch w LEFT JOIN prices pr ON pr.coin = w.coin LEFT JOIN traders t ON t.address = w.address
     LEFT JOIN positions p ON p.address = w.address AND p.coin = w.coin AND p.szi * w.side > 0 AND p.entry_px > 0
     WHERE w.ended_at IS NULL GROUP BY w.coin, w.side ORDER BY MAX(w.at) DESC`);
 }
