@@ -17,7 +17,7 @@ export const hasFullAccess = (t: Tier) => t === "trial" || t === "premium";
 
 /** What a Free (or signed-out) viewer gets. */
 export const FREE_LIMITS = {
-  signals: 3,                   // strongest open signals shown
+  signals: 9,                   // strongest open signals shown (also written on the Signals page)
   signalDelayMs: 60 * 60_000,   // ...and only once they're an hour old
   tickers: 10,                  // rows in All tickers
   events: 10,                   // rows in Live position changes

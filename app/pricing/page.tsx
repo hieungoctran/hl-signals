@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Logo, TELEGRAM_URL, TelegramContact } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { PRICES } from "@/lib/entitlements";
+import { FREE_LIMITS, PRICES } from "@/lib/entitlements";
 import { TRIAL_DAYS } from "@/lib/auth";
 import { PricingCards } from "./pricing-cards";
 
@@ -9,7 +9,7 @@ export const metadata = { title: "Pricing — OtterSpeed" };
 
 export type Row = { label: string; free: string; premium: string };
 const ROWS: Row[] = [
-  { label: "Active signals", free: "3 strongest, 1 hour late", premium: "All, real-time" },
+  { label: "Active signals", free: `${FREE_LIMITS.signals} strongest, 1 hour late`, premium: "All, real-time" },
   { label: "Signal track record", free: "Full", premium: "Full" },
   { label: "All tickers table", free: "Top 10", premium: "Every coin & stock" },
   { label: "Live position changes", free: "10 min delayed", premium: "Real-time" },
