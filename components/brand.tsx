@@ -2,6 +2,12 @@ import Link from "next/link";
 
 export const TELEGRAM_URL = "https://t.me/HIEUTN97";
 
+/** Liquid (a Hyperliquid trading app) referral code: trades from our "Trade" buttons earn a fee share. */
+export const LIQUID_REF = "50TAD212";
+/** Same market names as Hyperliquid ("BTC", "xyz:NVDA"); the extra params match Liquid's own invite redirect. */
+export const liquidTradeUrl = (coin: string) =>
+  `https://app.liquid.trade/trade/${coin}?ref=${LIQUID_REF}&c=referral&pid=user_referral&af_sub1=${LIQUID_REF}&deep_link_value=referral&deep_link_sub1=${LIQUID_REF}`;
+
 /** "Contact me" link to the founder's Telegram. */
 export function TelegramContact({ compact = false }: { compact?: boolean }) {
   return (
