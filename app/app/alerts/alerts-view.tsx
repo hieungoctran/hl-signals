@@ -66,7 +66,7 @@ export function AlertsView() {
           </span>
           <NotifyButton />
         </div>
-        <AddTicker coins={coins} onAdd={watch.add} />
+        <AddTicker coins={coins} watched={watch.list} onAdd={watch.add} />
       </div>
 
       {/* The board */}

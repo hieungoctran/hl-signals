@@ -47,38 +47,82 @@ export function TickerLink({ coin }: { coin: string }) {
   );
 }
 
-export function AddTicker({ coins, onAdd }: { coins: Map<string, CoinRow>; onAdd: (coin: string) => void }) {
+/** Search box with our own suggestion list (the browser's datalist looked broken and differs per browser). */
+export function AddTicker({ coins, watched, onAdd }: { coins: Map<string, CoinRow>; watched: string[]; onAdd: (coin: string) => void }) {
   const [q, setQ] = useState("");
-  const [err, setErr] = useState("");
-  const names = [...coins.keys()].sort((a, b) => ticker(a).localeCompare(ticker(b)));
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const [msg, setMsg] = useState("");
+
+  const want = q.trim().toUpperCase();
+  const traders = (c: CoinRow) => c.long_count + c.short_count;
+  // Tickers that start with the query first, then ones that contain it; busiest first within each.
+  const matches = [...coins.values()]
+    .filter((c) => !watched.includes(c.coin) && (!want || ticker(c.coin).toUpperCase().includes(want)))
+    .sort((x, y) => {
+      const sx = ticker(x.coin).toUpperCase().startsWith(want) ? 0 : 1, sy = ticker(y.coin).toUpperCase().startsWith(want) ? 0 : 1;
+      return sx - sy || traders(y) - traders(x);
+    })
+    .slice(0, 8);
+
+  const pick = (coin: string) => {
+    onAdd(coin);
+    setMsg(`${ticker(coin)} added to your watchlist`);
+    setQ(""); setOpen(false); setActive(0);
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const want = q.trim().toUpperCase();
+    if (open && matches[active]) return pick(matches[active].coin);
     if (!want) return;
-    const hit = names.find((c) => c.toUpperCase() === want) ?? names.find((c) => ticker(c).toUpperCase() === want);
-    if (!hit) { setErr(`No top trader holds ${want} right now`); return; }
-    onAdd(hit);
-    setQ(""); setErr("");
+    const exact = [...coins.keys()].find((c) => ticker(c).toUpperCase() === want || c.toUpperCase() === want);
+    if (exact && watched.includes(exact)) setMsg(`${want} is already on your watchlist`);
+    else if (exact) pick(exact);
+    else setMsg(`No top trader holds ${want} right now`);
   };
 
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => Math.min(i + 1, matches.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Escape") setOpen(false);
+  };
+
+  const error = msg.startsWith("No ") || msg.includes("already");
   return (
     <form onSubmit={submit} className="flex flex-col items-center gap-1">
       <div className="flex items-center gap-2">
-        <div className="relative w-72">
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <div className="relative w-80">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input
-            list="alert-tickers" value={q} onChange={(e) => { setQ(e.target.value); setErr(""); }}
-            placeholder="Add ticker to watch (e.g. BTC, NVDA)"
-            className="input w-full pl-9"
+            value={q} autoComplete="off" spellCheck={false}
+            role="combobox" aria-expanded={open && matches.length > 0} aria-controls="ticker-suggest" aria-autocomplete="list"
+            onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0); setMsg(""); }}
+            onFocus={() => setOpen(true)}
+            onBlur={() => setTimeout(() => setOpen(false), 120)}
+            onKeyDown={onKey}
+            placeholder="Add ticker to watch — BTC, NVDA…"
+            className="input"
+            style={{ paddingLeft: 38, paddingTop: 9, paddingBottom: 9, fontSize: 14 }}
           />
-          <datalist id="alert-tickers">
-            {names.map((c) => <option key={c} value={ticker(c)}>{isStock(c) ? "US stock" : "Crypto"}</option>)}
-          </datalist>
+          {open && matches.length > 0 && (
+            <ul id="ticker-suggest" role="listbox"
+              className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-80 overflow-y-auto rounded-xl border border-line bg-surface p-1 text-left shadow-lg">
+              {matches.map((c, i) => (
+                <li key={c.coin} role="option" aria-selected={i === active}
+                  onMouseDown={(e) => { e.preventDefault(); pick(c.coin); }}
+                  onMouseEnter={() => setActive(i)}
+                  className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm ${i === active ? "bg-surface-2" : ""}`}>
+                  <CoinName coin={c.coin} />
+                  <span className="rounded bg-surface-2 px-1 text-[9px] font-semibold uppercase text-muted">{isStock(c.coin) ? "stock" : "crypto"}</span>
+                  <span className="num ml-auto text-xs text-muted">{traders(c)} traders</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <button type="submit" className="btn-ink rounded-lg px-4 py-2 text-sm font-semibold">+ Watch</button>
+        <button type="submit" className="btn-ink rounded-xl px-4 py-2.5 text-sm font-semibold">+ Watch</button>
       </div>
-      {err && <span className="text-xs text-short">{err}</span>}
+      {msg && <span className={`text-xs ${error ? "text-short" : "text-long"}`}>{msg}</span>}
     </form>
   );
 }
