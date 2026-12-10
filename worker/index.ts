@@ -4,7 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { ensureFreshTables, updateFreshRules } from "./fresh-rules.ts";
+import { resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
@@ -43,7 +43,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const db = openDb();
 ensureScoreTables(db);
-ensureFreshTables(db);
+resetAlertsOnce(db, (...a: unknown[]) => console.log(...a));
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
@@ -685,7 +685,7 @@ async function main() {
     try {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
-      const fr = updateFreshRules(db, tx); // shadow mode: recorded, not shown
+      const fr = updateFreshRules(db, tx); // the Alerts page
       if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
     } catch (e) { log("setups failed:", (e as Error).message); }
     // Score a trader or two from their fills, and watch coins that a 95+ trader just opened.

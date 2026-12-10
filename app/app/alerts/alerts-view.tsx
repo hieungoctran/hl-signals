@@ -61,7 +61,7 @@ export function AlertsView() {
           <span className="rounded-md bg-violet-bg px-1.5 py-0.5 text-[10px] font-bold text-violet-fg">BETA</span>
         </div>
         <p className="max-w-xl text-sm text-muted">
-          Top traders are losing on a coin but holding or adding — and price has stopped going against them. Entry, stop and target come with every signal.
+          Top traders have just opened positions on a coin, in the same direction, and agree on it. Entry, stop and target come with every signal.
         </p>
         <div className="num flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm">
           <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-full bg-long" />{longs} LONG</span>

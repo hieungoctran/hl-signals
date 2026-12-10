@@ -1,5 +1,5 @@
 import { getDb } from "./db";
-import { LIVE_SETUP_PARAMS, setupId } from "@/worker/setups";
+import { FRESH_RULES } from "@/worker/fresh-rules";
 
 export type Status = {
   ready: boolean;
@@ -305,8 +305,8 @@ export type SetupStats = {
   wins: number; avg_ret: number | null; n24: number; w24: number; avg24: number | null;
 };
 
-/** The rule set users see; the other variants keep running in the background for comparison only. */
-const LIVE_SETUP_IDS = (["crypto", "stocks"] as const).map((m) => setupId(m, LIVE_SETUP_PARAMS[m]));
+/** The rules users see on Alerts ("fresh agreement"); the defended-dip settings keep running in the background only. */
+const LIVE_SETUP_IDS = FRESH_RULES.map((r) => r.id);
 
 /** A coin a 95+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
 export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null;

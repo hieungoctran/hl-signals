@@ -66,7 +66,7 @@ Chỉ thấy **30%** số signal mạnh nhất của mỗi thị trường, và 
 
 ---
 
-## Loại 2: Alerts ("Defended dip": mua rẻ hơn cá mập), trang Alerts
+## "Defended dip" (mua rẻ hơn cá mập): chạy ẨN từ 10/12/2026, không còn hiện trên Alerts
 
 Ý tưởng: khi phần lớn top trader **đang lỗ nhưng vẫn giữ lệnh**, thị trường đang bán cho mình giá tốt hơn giá họ đã vào. Hệ thống không vào ngay. Nó chờ xem họ **bảo vệ lệnh** và chờ giá **ngừng chạy ngược**.
 
@@ -113,10 +113,10 @@ Thấy **2** điểm vào mới nhất, đầy đủ thông tin; phần còn l�
 
 ---
 
-## Bộ quy tắc mới đang chạy ẨN: "Fresh agreement" (chưa hiện cho người dùng)
+## Alerts: "Fresh agreement" (đang hiện cho người dùng từ 10/12/2026)
 
-Code: `worker/fresh-rules.ts` (`FRESH_RULES`), bảng `fresh_trades`. Xem kết quả bằng `npm run fresh:report`.
-Bắt đầu ghi nhận từ **11/12/2026 15:00 UTC**.
+Code: `worker/fresh-rules.ts` (`FRESH_RULES`). Lệnh ghi vào bảng `setups` (`params_id` = `fresh:crypto:v1` / `fresh:stocks:v1`), trang Alerts đọc trực tiếp. Xem kết quả bằng `npm run fresh:report`.
+Dữ liệu Alerts cũ đã được xoá khi chuyển sang bộ này (10/12/2026); chỉ những lệnh mở **sau** thời điểm reset mới được tính là "vừa mở". Signals không bị ảnh hưởng.
 
 | | Crypto (`fresh:crypto:v1`) | Stocks (`fresh:stocks:v1`) |
 |---|---|---|
@@ -127,9 +127,10 @@ Bắt đầu ghi nhận từ **11/12/2026 15:00 UTC**.
 | Chốt lời / cắt lỗ | +0.5 / −1 × biến động ngày | +0.5 / −1 × biến động ngày |
 | Giữ tối đa | 72h, sau đó đóng ở giá thị trường | 72h |
 
-- Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc.
+- Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc, và không mở lại trong vòng 12 giờ kể từ lệnh trước.
+- ★ Top trader (điểm ≥ 95 mở lệnh → Watching 24h) vẫn giữ nguyên.
 - Backtest 10 ngày: crypto đúng 100% / 76% ở hai nửa dữ liệu (cao hơn vào lệnh ngẫu nhiên khoảng 22 điểm %); stocks đúng 83% / 79% (cao hơn khoảng 12 điểm %).
-- **Điều kiện bật cho người dùng:** từ khoảng 25 lệnh live trở lên, tỉ lệ đúng ≥ 70%, và lời trung bình dương.
+- **Theo dõi:** nếu sau khoảng 25 lệnh live mà tỉ lệ đúng dưới 70% hoặc lời trung bình âm, cần xem lại quy tắc.
 
 ## Đo độ tin cậy
 
@@ -153,6 +154,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Alerts chuyển sang "Fresh agreement"; xoá toàn bộ dữ liệu Alerts cũ; Defended dip chuyển sang chạy ẩn | Bộ có winrate ≥ 70% ở cả hai nửa backtest. Theo yêu cầu: thử bộ mới với lịch sử sạch |
 | 2026-12-10 | Thêm 2 bộ quy tắc "Fresh agreement" (crypto, stocks) chạy ẩn. Sửa lỗi: trader rời danh sách rồi quay lại thì vị thế cũ bị tính là "vừa mở" | Bộ quy tắc duy nhất đạt ≥ 70% ở cả hai nửa dữ liệu và vượt rõ vào lệnh ngẫu nhiên. Lỗi kia làm sai các sự kiện gồng thêm/cắt lệnh và "lệnh mới" |
 | 2026-12-10 | Alerts: stocks cần ≥ 50% đang lỗ (trước là 70%); thêm cách vào "hợp lưu" (giá vừa tạo đáy/đỉnh); bỏ thoát lệnh sau 48h | Backtest 10 ngày, stocks: 14 → 21 lệnh, lời TB/lệnh +1.7%. Bỏ thoát sau 48h: lời TB +1.73% → +2.24%. Giữ "bảo vệ lệnh" vì bỏ đi thì tỉ lệ đúng giảm 64% → 55%. Không nâng lên 10 trader vì số lệnh giảm hơn một nửa mà không tốt hơn |
 | 2026-12-10 | Điểm trader nhân hệ số theo số lệnh; chỉ xếp hạng trong nhóm ≥ 10 lệnh (c99163d) | Trader 1–2 lệnh vẫn được điểm cao: vô lý |

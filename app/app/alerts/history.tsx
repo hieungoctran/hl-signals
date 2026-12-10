@@ -95,7 +95,9 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
                       <span className="flex items-center gap-2 whitespace-nowrap"><Link href={`/app/coin/${encodeURIComponent(r.coin)}`} className="hover:underline"><CoinName coin={r.coin} /></Link> <SidePill side={sideOf(r)} size="sm" /></span>
                       <span className="mt-0.5 block whitespace-nowrap text-[11px] text-muted"
                         title={settings.map(setting).join("\n")}>
-                        {r.crowd} traders · {pct(r.underwater, 0, false)} losing · +{r.adders}/−{r.cutters}
+                        {r.params_id.startsWith("fresh:")
+                          ? <>{r.crowd} traders · {r.adders} just opened</>
+                          : <>{r.crowd} traders · {pct(r.underwater, 0, false)} losing · +{r.adders}/−{r.cutters}</>}
                       </span>
                     </Td>
                     <Td><EntryPx v={r.entry} /></Td>
@@ -117,7 +119,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
         </div>
       )}
       <p className="border-t border-line px-5 py-3 text-xs text-muted">
-        R = result measured in units of the risk taken: −1R is a full stop-out, +1.5R is a target hit at R:R 1.5.
+        R = result measured in units of the risk taken: −1R is a full stop-out, +0.5R is a target hit at R:R 0.5.
         Best · worst = furthest the price moved for and against the trade while it was open.
         P/L for open signals is at the current price.
       </p>

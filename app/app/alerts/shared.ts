@@ -12,7 +12,7 @@ export function group(rows: SetupRow[], key: (r: SetupRow) => string) {
   return [...out.values()];
 }
 export const minute = (t: number | null) => Math.floor((t ?? 0) / 60_000);
-export const setting = (id: string) => id.replace(/^setup:/, "").replace(/:d[\d.]+/, "").replace(/:r(\d+)/, " · $1h");
+export const setting = (id: string) => id.startsWith("fresh:") ? `Fresh agreement · ${id.split(":")[1]}` : id.replace(/^setup:/, "").replace(/:d[\d.]+/, "").replace(/:r(\d+)/, " · $1h");
 export const sideOf = (r: SetupRow) => (r.side > 0 ? "long" : "short") as "long" | "short";
 export const OUTCOME: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "Target hit", cls: "bg-long/10 text-long" },

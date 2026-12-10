@@ -1,17 +1,19 @@
-// "Fresh agreement" rules, one per market, scored live in the background (shadow mode): nothing here is
-// shown to users. Found in the Dec 10 backtest (backtest-report.md): the signal is strong when top traders
-// have JUST opened positions in the same direction, not when they sit on old ones.
+// "Fresh agreement" rules, one per market: what the Alerts page shows (since Dec 10, 2026). Found in the Dec 10
+// backtest (backtest-report.md): the signal is strong when top traders have JUST opened positions in the same
+// direction, not when they sit on old ones.
 //
 //   crypto  ≥8 traders from the top 25% by score hold the coin, their consensus ≥0.5, and ≥2 traders opened
 //           (or flipped into) that side within the last 24h, their consensus pointing the same way.
 //   stocks  ≥3 traders hold the ticker, consensus ≥0.5, and the same fresh agreement.
 //
 // Exit: take profit at +0.5 × daily volatility, stop at −1 × daily volatility, or at the market after 72h.
+// Trades go to the `setups` table (params_id = the rule id), so the Alerts page and its history read them as is.
 // Run `npm run fresh:report` to see how they do.
 import type { DatabaseSync } from "node:sqlite";
 import { marketOf, type Market } from "./signals.ts";
 
 const HOUR = 3_600_000;
+const COOLDOWN_H = 12;
 
 export type FreshRule = {
   id: string; market: Market;
@@ -28,29 +30,21 @@ export const FRESH_RULES: FreshRule[] = [
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 72 },
 ];
 
-/** Until Dec 11 15:00 UTC positions of traders who re-entered the followed list could carry a fake recent
- * opened_at (fixed in the same change); trades are only recorded once those have aged out of the 24h window. */
-const RECORD_FROM = Date.parse("2026-12-11T15:00:00Z");
-
-export function ensureFreshTables(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS fresh_trades (
-      id        INTEGER PRIMARY KEY AUTOINCREMENT,
-      rule      TEXT NOT NULL,
-      coin      TEXT NOT NULL,
-      side      INTEGER NOT NULL,
-      opened_at INTEGER NOT NULL,
-      entry     REAL NOT NULL,
-      tp        REAL NOT NULL,
-      sl        REAL NOT NULL,
-      vol       REAL NOT NULL,     -- daily volatility used for tp/sl
-      traders   INTEGER, bias REAL, fresh INTEGER,
-      closed_at INTEGER, exit_px REAL,
-      outcome   TEXT,              -- hit_tp | hit_sl | timeout
-      ret       REAL               -- in the trade's direction
-    );
-    CREATE INDEX IF NOT EXISTS idx_fresh_open ON fresh_trades(closed_at, rule, coin);
-  `);
+/** One-time wipe of the Alerts data before the switch to these rules (Dec 10, 2026). Signals are not touched. */
+export function resetAlertsOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
+  const KEY = "alerts_reset_2026_12_10";
+  if (db.prepare("SELECT 1 FROM meta WHERE key=?").get(KEY)) return;
+  db.exec("BEGIN");
+  try {
+    db.exec("DELETE FROM setups");
+    db.exec("DELETE FROM star_watch");
+    db.exec("DROP TABLE IF EXISTS fresh_trades"); // the short-lived shadow table: now the rules write to setups
+    // "Just opened" times recorded before the rejoin fix can be fake: only opens seen from now on count.
+    db.exec("UPDATE positions SET opened_at = NULL");
+    db.prepare("INSERT INTO meta(key,value) VALUES(?,?)").run(KEY, String(Date.now()));
+    db.exec("COMMIT");
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+  log("alerts reset: setups, star watch and opened_at cleared");
 }
 
 /** Daily volatility from the 15-minute price history of the last 24h (same scaling as the setups). */
@@ -80,15 +74,20 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const byCoin = new Map<string, typeof pos>();
   for (const q of pos) (byCoin.get(q.coin) ?? byCoin.set(q.coin, []).get(q.coin)!).push(q);
 
-  const openRows = db.prepare("SELECT id, rule, coin, side, opened_at, entry, tp, sl FROM fresh_trades WHERE closed_at IS NULL").all() as
+  const ids = FRESH_RULES.map((r) => r.id);
+  const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl FROM setups
+    WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number }[];
+  // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest).
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
+  for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE entry_at >= ? AND params_id IN (${ids.map(() => "?").join(",")})`)
+    .all(now - COOLDOWN_H * HOUR, ...ids) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
-  const close = db.prepare("UPDATE fresh_trades SET closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
-  const insert = db.prepare(`INSERT INTO fresh_trades(rule, coin, side, opened_at, entry, tp, sl, vol, traders, bias, fresh)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?)`);
+  const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
+  // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
+  const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
+    stop, target, rr, crowd, adders, hi, lo) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?)`);
   let opened = 0, closed = 0;
-  const recording = now >= RECORD_FROM;
 
   tx(() => {
     for (const r of openRows) {
@@ -97,14 +96,13 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!rule || !px) continue;
       const s = r.side;
       let outcome: string | null = null, exit = px;
-      if (s * (px - r.sl) <= 0) { outcome = "hit_sl"; exit = r.sl; }
-      else if (s * (px - r.tp) >= 0) { outcome = "hit_tp"; exit = r.tp; }
-      else if (now - r.opened_at >= rule.maxH * HOUR) outcome = "timeout";
-      if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); openKey.delete(`${r.rule}|${r.coin}`); closed++; }
+      if (s * (px - r.sl) <= 0) { outcome = "hit_stop"; exit = r.sl; }
+      else if (s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
+      else if (now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
+      if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); closed++; }
     }
 
     for (const [coin, list] of byCoin) {
-      if (!recording) break;
       const market = marketOf(coin);
       const px = prices.get(coin);
       if (!market || !px) continue;
@@ -126,8 +124,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         if (fresh < rule.minFresh || !fwt || sgn(fw) !== side) continue;
         const vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
         if (!vol) continue;
-        insert.run(rule.id, coin, side, now, px, px * (1 + side * rule.tpK * vol), px * (1 - side * rule.slK * vol),
-          vol, counted.length, bias, fresh);
+        insert.run(rule.id, coin, side, now, now, px, px, px, px * (1 - side * rule.slK * vol), px * (1 + side * rule.tpK * vol),
+          rule.tpK / rule.slK, counted.length, fresh, px, px);
         openKey.add(`${rule.id}|${coin}`);
         opened++;
       }
