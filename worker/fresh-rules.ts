@@ -30,6 +30,14 @@ export const FRESH_RULES: FreshRule[] = [
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, tpK: 0.5, slK: 1, maxH: 72 },
 ];
 
+/**
+ * Shadow rule (not shown): a trader scoring 90+ opens or flips a crypto position (a new star_watch row), and the
+ * coin already moved their way over the last 4h. TP and stop both at 0.5 × daily volatility, 72h max.
+ * Backtest (Dec 10): 73% win vs ~49% for random entries with the same exits, but only 22 trades and 82% / 64%
+ * in the two halves, so it runs hidden until live data says more.
+ */
+export const STAR_RULE = { id: "star:crypto:v1", market: "crypto" as Market, momH: 4, tpK: 0.5, slK: 0.5, maxH: 72 };
+
 /** One-time wipe of the Alerts data before the switch to these rules (Dec 10, 2026). Signals are not touched. */
 export function resetAlertsOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
   const KEY = "alerts_reset_2026_12_10";
@@ -74,7 +82,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const byCoin = new Map<string, typeof pos>();
   for (const q of pos) (byCoin.get(q.coin) ?? byCoin.set(q.coin, []).get(q.coin)!).push(q);
 
-  const ids = FRESH_RULES.map((r) => r.id);
+  const ids = [...FRESH_RULES.map((r) => r.id), STAR_RULE.id];
   const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl FROM setups
     WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number }[];
@@ -91,7 +99,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
 
   tx(() => {
     for (const r of openRows) {
-      const rule = FRESH_RULES.find((x) => x.id === r.rule);
+      const rule = r.rule === STAR_RULE.id ? STAR_RULE : FRESH_RULES.find((x) => x.id === r.rule);
       const px = prices.get(r.coin);
       if (!rule || !px) continue;
       const s = r.side;
@@ -129,6 +137,23 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         openKey.add(`${rule.id}|${coin}`);
         opened++;
       }
+    }
+
+    // Star shadow: star_watch rows written in the last few minutes (one worker round is ~1 minute).
+    const stars = db.prepare(`SELECT coin, side, COUNT(DISTINCT address) n FROM star_watch WHERE at >= ? GROUP BY coin, side`)
+      .all(now - 10 * 60_000) as { coin: string; side: number; n: number }[];
+    for (const st of stars) {
+      const px = prices.get(st.coin);
+      if (marketOf(st.coin) !== STAR_RULE.market || !px || openKey.has(`${STAR_RULE.id}|${st.coin}`)) continue;
+      const pts = histStmt.all(st.coin, now - 24 * HOUR) as { ts: number; px: number }[];
+      const then = [...pts].reverse().find((q) => q.ts <= now - STAR_RULE.momH * HOUR);
+      if (!then || sgn(px / then.px - 1) !== st.side) continue; // price must already move their way
+      const vol = dailyVol(pts, now);
+      if (!vol) continue;
+      insert.run(STAR_RULE.id, st.coin, st.side, now, now, px, px, px, px * (1 - st.side * STAR_RULE.slK * vol),
+        px * (1 + st.side * STAR_RULE.tpK * vol), STAR_RULE.tpK / STAR_RULE.slK, st.n, st.n, px, px);
+      openKey.add(`${STAR_RULE.id}|${st.coin}`);
+      opened++;
     }
   });
   return { opened, closed };

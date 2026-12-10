@@ -66,6 +66,14 @@ Chỉ thấy **30%** số signal mạnh nhất của mỗi thị trường, và 
 
 ---
 
+## ★ + giá xác nhận 4h (`star:crypto:v1`): chạy ẨN, chỉ crypto
+
+Code: `STAR_RULE` trong `worker/fresh-rules.ts`. Ghi vào bảng `setups`, không hiện trên Alerts. Xem kết quả bằng `npm run fresh:report`.
+- [ ] Trader có điểm **≥ 90** vừa mở hoặc đảo lệnh crypto (dòng ★ mới trong Watching).
+- [ ] Giá đã chạy **theo chiều lệnh đó trong 4 giờ qua**.
+- Chốt lời +0.5 / cắt lỗ −0.5 × biến động ngày, giữ tối đa 72h. Mỗi mã 1 lệnh, nghỉ 12h giữa hai lần vào.
+- Backtest: đúng 73% (vào ngẫu nhiên với cùng mức chốt lời/cắt lỗ chỉ đúng khoảng 49%), nhưng chỉ có 22 lệnh, hai nửa dữ liệu lần lượt 82% / 64%. Chỉ bật cho người dùng nếu live giữ được ≥ 70%.
+
 ## "Defended dip" (mua rẻ hơn cá mập): chạy ẨN từ 10/12/2026, không còn hiện trên Alerts
 
 Ý tưởng: khi phần lớn top trader **đang lỗ nhưng vẫn giữ lệnh**, thị trường đang bán cho mình giá tốt hơn giá họ đã vào. Hệ thống không vào ngay. Nó chờ xem họ **bảo vệ lệnh** và chờ giá **ngừng chạy ngược**.
@@ -154,6 +162,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Thêm quy tắc chạy ẩn "★ + giá xác nhận 4h" (crypto) | Backtest: lợi thế khoảng +24 điểm so với vào ngẫu nhiên, nhưng mẫu nhỏ |
 | 2026-12-10 | ★ Top trader: ngưỡng từ ≥ 95 xuống ≥ 90 (top 10%) | Theo yêu cầu |
 | 2026-12-10 | Alerts chuyển sang "Fresh agreement"; xoá toàn bộ dữ liệu Alerts cũ; Defended dip chuyển sang chạy ẩn | Bộ có winrate ≥ 70% ở cả hai nửa backtest. Theo yêu cầu: thử bộ mới với lịch sử sạch |
 | 2026-12-10 | Thêm 2 bộ quy tắc "Fresh agreement" (crypto, stocks) chạy ẩn. Sửa lỗi: trader rời danh sách rồi quay lại thì vị thế cũ bị tính là "vừa mở" | Bộ quy tắc duy nhất đạt ≥ 70% ở cả hai nửa dữ liệu và vượt rõ vào lệnh ngẫu nhiên. Lỗi kia làm sai các sự kiện gồng thêm/cắt lệnh và "lệnh mới" |

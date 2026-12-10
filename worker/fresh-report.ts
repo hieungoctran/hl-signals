@@ -1,9 +1,9 @@
 // How the "fresh agreement" rules (worker/fresh-rules.ts), shown on the Alerts page, are doing.
 import { DatabaseSync } from "node:sqlite";
-import { FRESH_RULES } from "./fresh-rules.ts";
+import { FRESH_RULES, STAR_RULE } from "./fresh-rules.ts";
 
 const db = new DatabaseSync(new URL("../data/hl.db", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
-const ids = FRESH_RULES.map((r) => r.id);
+const ids = [...FRESH_RULES.map((r) => r.id), STAR_RULE.id]; // star:crypto:v1 runs hidden
 const rows = db.prepare(`SELECT params_id rule, COUNT(*) n, SUM(state = 'closed') closed,
     SUM(state = 'closed' AND ret > 0) wins, AVG(CASE WHEN state = 'closed' THEN ret END) avg,
     SUM(outcome='hit_target') tp, SUM(outcome='hit_stop') sl, SUM(outcome='expired') expired,
