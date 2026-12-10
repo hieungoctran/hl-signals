@@ -20,7 +20,7 @@ export function TradersView() {
             Picked from the Hyperliquid leaderboard: profitable this month and all-time, at least $50K account,
             and not a market-making bot. The score (0–100) rates how they trade over the last 30 days, never how much
             money they move: seniority and regularity, number of trades × win rate, how many assets they trade, and
-            how often they close within 3 days. 95+ is the top 5%; when one of them opens a position, the coin goes on
+            how often they close within 3 days. 90+ is the top 10%; when one of them opens a position, the coin goes on
             the Alerts watch list. Traders not scored yet show — and keep their old leaderboard rank until scored. Rows marked S actively trade US stocks.
             List refreshes every 6 hours (last {ago(data.status.leaderboardAt, now)}).
           </p>
@@ -64,7 +64,7 @@ export function TradersView() {
                 <Td>{signedUsd(t.pnl_all)}</Td>
                 <Td>{t.fill_score === null || t.fill_score === undefined
                   ? <span className="text-muted" title="Not scored from trades yet">—</span>
-                  : <span className={`font-semibold ${t.fill_score >= 0.95 ? "text-violet-fg" : ""}`}>{t.fill_score >= 0.95 ? "★ " : ""}{(t.fill_score * 100).toFixed(0)}</span>}</Td>
+                  : <span className={`font-semibold ${t.fill_score >= 0.9 ? "text-violet-fg" : ""}`}>{t.fill_score >= 0.9 ? "★ " : ""}{(t.fill_score * 100).toFixed(0)}</span>}</Td>
                 <Td muted={!t.st_trades}>{t.st_trades ?? "—"}</Td>
                 <Td>{t.st_trades ? pct((t.st_wins ?? 0) / t.st_trades, 0, false) : "—"}</Td>
                 <Td muted={!t.st_coins}>{t.st_coins ?? "—"}</Td>

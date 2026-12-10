@@ -106,7 +106,7 @@ Chỉ thấy **30%** số signal mạnh nhất của mỗi thị trường, và 
 - Lệnh đang mở có R:R > **3** thì đóng ở giá thị trường, ghi là **Closed** (closed_early).
 
 ### ★ Top trader
-Trader có điểm **≥ 95** mở lệnh mới hoặc đảo chiều lệnh: mã đó vào Watching trong **24 giờ**, gắn nhãn ★ TOP TRADER. Theo dõi kết thúc khi họ đóng lệnh hoặc đổi chiều. Tính năng chỉ bật khi đã chấm đủ **100 trader**.
+Trader có điểm **≥ 90** mở lệnh mới hoặc đảo chiều lệnh: mã đó vào Watching trong **24 giờ**, gắn nhãn ★ TOP TRADER. Theo dõi kết thúc khi họ đóng lệnh hoặc đổi chiều. Tính năng chỉ bật khi đã chấm đủ **100 trader**.
 
 ### Gói Free
 Thấy **2** điểm vào mới nhất, đầy đủ thông tin; phần còn lại bị khoá. Không có thông báo. Watchlist tối đa 3 mã.
@@ -128,7 +128,7 @@ Dữ liệu Alerts cũ đã được xoá khi chuyển sang bộ này (10/12/202
 | Giữ tối đa | 72h, sau đó đóng ở giá thị trường | 72h |
 
 - Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc, và không mở lại trong vòng 12 giờ kể từ lệnh trước.
-- ★ Top trader (điểm ≥ 95 mở lệnh → Watching 24h) vẫn giữ nguyên.
+- ★ Top trader (điểm ≥ 90 mở lệnh → Watching 24h) vẫn giữ nguyên.
 - Backtest 10 ngày: crypto đúng 100% / 76% ở hai nửa dữ liệu (cao hơn vào lệnh ngẫu nhiên khoảng 22 điểm %); stocks đúng 83% / 79% (cao hơn khoảng 12 điểm %).
 - **Theo dõi:** nếu sau khoảng 25 lệnh live mà tỉ lệ đúng dưới 70% hoặc lời trung bình âm, cần xem lại quy tắc.
 
@@ -154,6 +154,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | ★ Top trader: ngưỡng từ ≥ 95 xuống ≥ 90 (top 10%) | Theo yêu cầu |
 | 2026-12-10 | Alerts chuyển sang "Fresh agreement"; xoá toàn bộ dữ liệu Alerts cũ; Defended dip chuyển sang chạy ẩn | Bộ có winrate ≥ 70% ở cả hai nửa backtest. Theo yêu cầu: thử bộ mới với lịch sử sạch |
 | 2026-12-10 | Thêm 2 bộ quy tắc "Fresh agreement" (crypto, stocks) chạy ẩn. Sửa lỗi: trader rời danh sách rồi quay lại thì vị thế cũ bị tính là "vừa mở" | Bộ quy tắc duy nhất đạt ≥ 70% ở cả hai nửa dữ liệu và vượt rõ vào lệnh ngẫu nhiên. Lỗi kia làm sai các sự kiện gồng thêm/cắt lệnh và "lệnh mới" |
 | 2026-12-10 | Alerts: stocks cần ≥ 50% đang lỗ (trước là 70%); thêm cách vào "hợp lưu" (giá vừa tạo đáy/đỉnh); bỏ thoát lệnh sau 48h | Backtest 10 ngày, stocks: 14 → 21 lệnh, lời TB/lệnh +1.7%. Bỏ thoát sau 48h: lời TB +1.73% → +2.24%. Giữ "bảo vệ lệnh" vì bỏ đi thì tỉ lệ đúng giảm 64% → 55%. Không nâng lên 10 trader vì số lệnh giảm hơn một nửa mà không tốt hơn |

@@ -48,7 +48,7 @@ rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
 const SCORE_POOL = Number(process.env.HL_SCORE_POOL ?? 600);
-// Star watch (a trader above 95 opens a position) only once enough traders are scored for 95 to mean top 5%.
+// Star watch (a 90+ trader opens a position) only once enough traders are scored for 90 to mean top 10%.
 const STAR_MIN_SCORED = 100;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
@@ -688,7 +688,7 @@ async function main() {
       const fr = updateFreshRules(db, tx); // the Alerts page
       if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
     } catch (e) { log("setups failed:", (e as Error).message); }
-    // Score a trader or two from their fills, and watch coins that a 95+ trader just opened.
+    // Score a trader or two from their fills, and watch coins that a 90+ trader just opened.
     try {
       const pool = [...candidates].sort((a, b) => b.prelim - a.prelim).slice(0, SCORE_POOL).map((t) => t.address);
       for (const address of nextToScore(db, pool, SCORE_PER_ROUND)) {
@@ -699,7 +699,7 @@ async function main() {
       const checkAt = Date.now();
       if (scored >= STAR_MIN_SCORED) {
         const opened = updateStarWatch(db, starSince, checkAt);
-        if (opened) log(`star watch: ${opened} new position(s) from 95+ traders`);
+        if (opened) log(`star watch: ${opened} new position(s) from 90+ traders`);
       }
       starSince = checkAt;
     } catch (e) { log("trader score failed:", (e as Error).message); }

@@ -308,7 +308,7 @@ export type SetupStats = {
 /** The rules users see on Alerts ("fresh agreement"); the defended-dip settings keep running in the background only. */
 const LIVE_SETUP_IDS = FRESH_RULES.map((r) => r.id);
 
-/** A coin a 95+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
+/** A coin a 90+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
 export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null;
   mark_px: number | null; prev_day_px: number | null };
 

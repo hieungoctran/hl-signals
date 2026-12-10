@@ -20,6 +20,8 @@ const FULL_TRADES = 50;           // this many closed trades counts as a full sa
 export const MIN_TRADES = 10;      // fewer closed trades in 30 days: not ranked against the others
 const CONFIDENT_TRADES = 20;       // from this many trades the score is not scaled down
 export const RESCORE_MS = 3 * DAY;
+/** A trader at or above this score (0–1) opening a position puts the coin on the Alerts watch list. */
+export const STAR_MIN_SCORE = 0.9;
 
 export type Fill = { coin: string; px: string; sz: string; side: "A" | "B"; time: number; startPosition: string; closedPnl: string; fee: string; oid?: number };
 
@@ -136,7 +138,7 @@ export function ensureScoreTables(db: DatabaseSync) {
       p_seniority REAL, p_trades REAL, p_assets REAL, p_holding REAL,
       score      REAL                -- 0–1; shown ×100
     );
-    -- A trader scoring above 95 opened a position: the coin goes on the Alerts watch list for a day.
+    -- A trader scoring 90+ opened a position: the coin goes on the Alerts watch list for a day.
     CREATE TABLE IF NOT EXISTS star_watch (
       id      INTEGER PRIMARY KEY AUTOINCREMENT,
       coin    TEXT NOT NULL,
@@ -232,10 +234,10 @@ export const scoreOf = (db: DatabaseSync) =>
     .map((r) => [r.address, r.score]));
 
 /**
- * After each round: new positions from traders scoring above 95 put the coin on the watch list; entries end
+ * After each round: new positions from traders scoring 90+ put the coin on the watch list; entries end
  * when that trader is no longer in the position, or after a day.
  */
-export function updateStarWatch(db: DatabaseSync, since: number, now = Date.now(), minScore = 0.95) {
+export function updateStarWatch(db: DatabaseSync, since: number, now = Date.now(), minScore = STAR_MIN_SCORE) {
   const opens = db.prepare(`SELECT e.coin, e.address, e.new_szi, e.px, e.ts, s.score FROM position_events e
       JOIN trader_stats s ON s.address = e.address JOIN traders t ON t.address = e.address AND t.active = 1
     WHERE e.ts > ? AND e.kind IN ('open', 'flip') AND s.score >= ?`).all(since, minScore) as

@@ -35,7 +35,7 @@ export function AlertsView() {
   const open = group(data.open, (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
   const openCoins = new Set(open.map((r) => r.coin));
   const watching = group(data.watching, (r) => `${r.coin}|${r.side}`).map((g) => g.row).filter((r) => !openCoins.has(r.coin));
-  // Coins a 95+ trader just opened, unless the board already shows them.
+  // Coins a 90+ trader just opened, unless the board already shows them.
   const shownCoins = new Set([...openCoins, ...watching.map((r) => r.coin)]);
   const stars = (data.stars ?? []).filter((r) => !shownCoins.has(r.coin))
     .filter((r, i, a) => a.findIndex((x) => x.coin === r.coin) === i);
@@ -160,7 +160,7 @@ function EmptyRow({ text }: { text: string }) {
   return <tr className="border-t border-line"><td colSpan={10} className="px-4 py-3 text-center text-xs text-muted">{text}</td></tr>;
 }
 
-/** Watching because a trader scoring above 95 just opened it (not a defended-dip setup: no levels yet). */
+/** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */
 function StarBoardRow({ r }: { r: StarRow }) {
   const long = r.side > 0;
   const day = r.mark_px && r.prev_day_px ? r.mark_px / r.prev_day_px - 1 : null;
@@ -172,7 +172,7 @@ function StarBoardRow({ r }: { r: StarRow }) {
       <Td>{price(r.mark_px)}</Td>
       <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
       <Td>
-        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring above 95 opened ${long ? "a long" : "a short"} here`}>
+        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here`}>
           <span className="font-bold text-violet-fg">★ TOP TRADER</span>{" "}
           <span className={`text-[11px] font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span>
           <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
