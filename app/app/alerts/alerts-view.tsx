@@ -164,6 +164,8 @@ function EmptyRow({ text }: { text: string }) {
 function StarBoardRow({ r }: { r: StarRow }) {
   const long = r.side > 0;
   const day = r.mark_px && r.prev_day_px ? r.mark_px / r.prev_day_px - 1 : null;
+  const entry = r.entry_px ?? r.px;
+  const profit = entry && r.mark_px ? r.side * (r.mark_px / entry - 1) : null;
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
       <Td>
@@ -178,7 +180,9 @@ function StarBoardRow({ r }: { r: StarRow }) {
           <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
         </div>
       </Td>
-      <Td muted>—</Td><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td>
+      <Td>{entry ? <span className="rounded-md border border-violet-fg/40 px-1.5 py-0.5 font-semibold" title="The top trader's own average entry price">{price(entry)}</span> : "—"}</Td>
+      <Td muted>—</Td><Td muted>—</Td><Td muted>—</Td>
+      <Td><span className={profit === null ? "text-muted" : profit >= 0 ? "text-long" : "text-short"} title="The top trader's profit since their entry">{pct(profit, 1)}</span></Td>
       <td className="px-3 py-2.5 text-left text-muted">—</td>
     </tr>
   );
