@@ -113,6 +113,24 @@ Thấy **2** điểm vào mới nhất, đầy đủ thông tin; phần còn l�
 
 ---
 
+## Bộ quy tắc mới đang chạy ẨN: "Fresh agreement" (chưa hiện cho người dùng)
+
+Code: `worker/fresh-rules.ts` (`FRESH_RULES`), bảng `fresh_trades`. Xem kết quả bằng `npm run fresh:report`.
+Bắt đầu ghi nhận từ **11/12/2026 15:00 UTC**.
+
+| | Crypto (`fresh:crypto:v1`) | Stocks (`fresh:stocks:v1`) |
+|---|---|---|
+| Trader được tính | chỉ **top 25% điểm cao** | tất cả |
+| Số trader đang giữ mã | ≥ 8 | ≥ 3 |
+| Đồng thuận có trọng số | ≥ 0.5 | ≥ 0.5 |
+| "Lệnh mới" cùng chiều | ≥ 2 trader mở hoặc đảo lệnh trong 24h qua, đồng thuận của nhóm này cùng chiều | như crypto |
+| Chốt lời / cắt lỗ | +0.5 / −1 × biến động ngày | +0.5 / −1 × biến động ngày |
+| Giữ tối đa | 72h, sau đó đóng ở giá thị trường | 72h |
+
+- Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc.
+- Backtest 10 ngày: crypto đúng 100% / 76% ở hai nửa dữ liệu (cao hơn vào lệnh ngẫu nhiên khoảng 22 điểm %); stocks đúng 83% / 79% (cao hơn khoảng 12 điểm %).
+- **Điều kiện bật cho người dùng:** từ khoảng 25 lệnh live trở lên, tỉ lệ đúng ≥ 70%, và lời trung bình dương.
+
 ## Đo độ tin cậy
 
 Cách đo bắt buộc trước khi đổi bất kỳ quy tắc nào:
@@ -135,6 +153,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-10 | Thêm 2 bộ quy tắc "Fresh agreement" (crypto, stocks) chạy ẩn. Sửa lỗi: trader rời danh sách rồi quay lại thì vị thế cũ bị tính là "vừa mở" | Bộ quy tắc duy nhất đạt ≥ 70% ở cả hai nửa dữ liệu và vượt rõ vào lệnh ngẫu nhiên. Lỗi kia làm sai các sự kiện gồng thêm/cắt lệnh và "lệnh mới" |
 | 2026-12-10 | Alerts: stocks cần ≥ 50% đang lỗ (trước là 70%); thêm cách vào "hợp lưu" (giá vừa tạo đáy/đỉnh); bỏ thoát lệnh sau 48h | Backtest 10 ngày, stocks: 14 → 21 lệnh, lời TB/lệnh +1.7%. Bỏ thoát sau 48h: lời TB +1.73% → +2.24%. Giữ "bảo vệ lệnh" vì bỏ đi thì tỉ lệ đúng giảm 64% → 55%. Không nâng lên 10 trader vì số lệnh giảm hơn một nửa mà không tốt hơn |
 | 2026-12-10 | Điểm trader nhân hệ số theo số lệnh; chỉ xếp hạng trong nhóm ≥ 10 lệnh (c99163d) | Trader 1–2 lệnh vẫn được điểm cao: vô lý |
 | 2026-12-10 | Điểm trader tính theo cách giao dịch (thâm niên, số lệnh × tỉ lệ thắng, đa dạng mã, giữ lệnh ≤ 3 ngày); ★ ≥ 95 vào Watching (32cca01) | Khối lượng giao dịch không phản ánh kỹ năng |

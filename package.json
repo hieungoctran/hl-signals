@@ -11,7 +11,8 @@
     "backtest": "node worker/backtest.ts",
     "logos": "node scripts/fetch-logos.mjs",
     "start:web": "next start",
-    "setups:report": "node worker/setups-report.ts"
+    "setups:report": "node worker/setups-report.ts",
+    "fresh:report": "node worker/fresh-report.ts"
   },
   "dependencies": {
     "next": "16.5.1",

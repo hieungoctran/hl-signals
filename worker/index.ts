@@ -4,6 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
+import { ensureFreshTables, updateFreshRules } from "./fresh-rules.ts";
 import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
@@ -42,6 +43,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 const db = openDb();
 ensureScoreTables(db);
+ensureFreshTables(db);
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
@@ -216,7 +218,8 @@ function selectTraders(): number {
     const active = db.prepare("SELECT address FROM traders WHERE active=1").all() as { address: string }[];
     for (const { address } of active) {
       if (!keep.has(address)) {
-        db.prepare("UPDATE traders SET active=0, rank=NULL WHERE address=?").run(address);
+        // Forget when they were last read: if they come back, their book is learned afresh (no fake "open" events).
+        db.prepare("UPDATE traders SET active=0, rank=NULL, last_polled=NULL, last_polled_xyz=NULL WHERE address=?").run(address);
         db.prepare("DELETE FROM positions WHERE address=?").run(address);
       }
     }
@@ -256,7 +259,10 @@ function takeHot(): Job | null {
     if (now - last < HOT_COOLDOWN_MS) { hot.set(key, last + HOT_COOLDOWN_MS); continue; }
     hot.delete(key);
     const [address, dex] = key.split("|") as [string, Dex];
-    return { address, dex, firstTime: false };
+    // A trader not read yet since (re)joining the list: this read only learns their book.
+    const t = db.prepare("SELECT last_polled, last_polled_xyz FROM traders WHERE address=?").get(address) as
+      { last_polled: number | null; last_polled_xyz: number | null } | undefined;
+    return { address, dex, firstTime: !t || (dex === "" ? t.last_polled : t.last_polled_xyz) === null };
   }
   return null;
 }
@@ -679,6 +685,8 @@ async function main() {
     try {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
+      const fr = updateFreshRules(db, tx); // shadow mode: recorded, not shown
+      if (fr.opened || fr.closed) log(`fresh rules: ${fr.opened} opened, ${fr.closed} closed`);
     } catch (e) { log("setups failed:", (e as Error).message); }
     // Score a trader or two from their fills, and watch coins that a 95+ trader just opened.
     try {
