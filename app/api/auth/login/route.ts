@@ -8,6 +8,6 @@ export async function POST(req: Request) {
   if (wait) return Response.json({ error: `Too many attempts. Try again in ${Math.ceil(wait / 60)} min.` }, { status: 429 });
   const user = login && b.password ? await verifyLogin(login, String(b.password)) : null;
   if (!user) return Response.json({ error: "Wrong username/email or password" }, { status: 401 });
-  await startSession(user.id);
+  await startSession(user.id, "password");
   return Response.json({ user: { username: user.username } });
 }

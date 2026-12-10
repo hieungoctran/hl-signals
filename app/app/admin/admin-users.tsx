@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Notice, Td, Th } from "@/components/ui";
+import { AdminStats } from "./stats";
 
 type U = {
   id: number; username: string; email: string; created_at: number; trial_ends_at: number; premium_until: number | null;
@@ -41,10 +42,13 @@ export function AdminUsers() {
   const count = (t: U["tier"]) => users.filter((u) => u.tier === t).length;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
+      <h1 className="text-3xl font-extrabold tracking-tight">Admin</h1>
+      <AdminStats />
+      <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Users</h1>
+          <h2 className="text-lg font-bold tracking-tight">Users</h2>
           <p className="text-sm text-muted">{users.length} accounts · {count("premium")} Premium · {count("trial")} on trial · {count("free")} Free</p>
         </div>
         <div className="flex items-center gap-2">
@@ -80,6 +84,7 @@ export function AdminUsers() {
           </tbody>
         </table>
       </section>
+      </div>
     </div>
   );
 }

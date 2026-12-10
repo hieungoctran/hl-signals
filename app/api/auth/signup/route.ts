@@ -13,6 +13,6 @@ export async function POST(req: Request) {
   if (Object.keys(errors).length) return Response.json({ errors }, { status: 400 });
   const r = await createUser(input);
   if (r.errors) return Response.json({ errors: r.errors }, { status: 409 });
-  await startSession(r.user!.id);
+  await startSession(r.user!.id, "signup");
   return Response.json({ user: { username: r.user!.username } });
 }

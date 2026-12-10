@@ -18,7 +18,8 @@ export async function GET(req: Request) {
       if (!c.email || c.email_verified !== true) target = "/login?error=google_unverified";
       else {
         const user = userFromGoogle({ sub: c.sub, email: c.email, name: c.name });
-        await startSession(user.id);
+        // A brand-new account was just made from this Google identity: count it as a sign-up.
+        await startSession(user.id, Date.now() - user.created_at < 60_000 ? "google_signup" : "google");
         target = "/app/signals";
       }
     } catch (e) {

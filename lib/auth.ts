@@ -40,6 +40,26 @@ function usersDb(): DatabaseSync {
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    -- Stats for the admin page: every sign-in, one row per user per active day, every Premium change.
+    CREATE TABLE IF NOT EXISTS logins (
+      id      INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      at      INTEGER NOT NULL,
+      method  TEXT NOT NULL  -- password | google | signup | google_signup
+    );
+    CREATE INDEX IF NOT EXISTS idx_logins_at ON logins(at);
+    CREATE TABLE IF NOT EXISTS activity (
+      day     TEXT NOT NULL,     -- YYYY-MM-DD, Vietnam time
+      user_id INTEGER NOT NULL,
+      PRIMARY KEY (day, user_id)
+    );
+    CREATE TABLE IF NOT EXISTS premium_events (
+      id      INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      at      INTEGER NOT NULL,
+      days    INTEGER NOT NULL,  -- <= 0 means removed
+      source  TEXT NOT NULL      -- admin | stripe
+    );
   `);
   const cols = (db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name);
   if (!cols.includes("google_sub")) {
@@ -146,10 +166,14 @@ export function userFromGoogle(g: { sub: string; email: string; name?: string })
 
 const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");
 
-export async function startSession(userId: number) {
+export type LoginMethod = "password" | "google" | "signup" | "google_signup";
+
+export async function startSession(userId: number, method: LoginMethod) {
   const token = randomBytes(32).toString("base64url");
   const now = Date.now();
   const d = usersDb();
+  d.prepare("INSERT INTO logins(user_id, at, method) VALUES(?,?,?)").run(userId, now, method);
+  markActive(userId, now);
   d.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
   d.prepare("INSERT INTO sessions(token_hash, user_id, created_at, expires_at) VALUES(?,?,?,?)")
     .run(tokenHash(token), userId, now, now + SESSION_DAYS * DAY);
@@ -178,7 +202,22 @@ export async function currentUser(): Promise<User | null> {
   if (!token) return null;
   const row = usersDb().prepare("SELECT user_id FROM sessions WHERE token_hash=? AND expires_at > ?")
     .get(tokenHash(token), Date.now()) as { user_id: number } | undefined;
-  return row ? getUserById(row.user_id) : null;
+  if (!row) return null;
+  markActive(row.user_id);
+  return getUserById(row.user_id);
+}
+
+// Days are counted in Vietnam time (UTC+7), where the admin is.
+const TZ_MS = 7 * 3_600_000;
+export const vnDay = (t: number) => new Date(t + TZ_MS).toISOString().slice(0, 10);
+
+/** One row per user per day they used the app; remembered in memory so it writes once a day. */
+const seenToday = new Map<number, string>();
+function markActive(userId: number, now = Date.now()) {
+  const day = vnDay(now);
+  if (seenToday.get(userId) === day) return;
+  seenToday.set(userId, day);
+  usersDb().prepare("INSERT OR IGNORE INTO activity(day, user_id) VALUES(?,?)").run(day, userId);
 }
 
 // ---------------------------------------------------------------- brute-force brake
@@ -219,6 +258,7 @@ export function grantPremium(username: string, days: number): User | null {
   const now = Date.now();
   const until = days <= 0 ? null : Math.max(now, u.premium_until ?? 0) + days * DAY;
   d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
+  d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(u.id, now, days, "admin");
   return getUserById(u.id);
 }
 
@@ -227,4 +267,36 @@ export function capTrials(): number {
   const r = usersDb().prepare("UPDATE users SET trial_ends_at = created_at + ? WHERE trial_ends_at > created_at + ?")
     .run(TRIAL_DAYS * DAY, TRIAL_DAYS * DAY);
   return Number(r.changes);
+}
+
+// ---------------------------------------------------------------- admin: stats
+
+export type DayStats = { day: string; signups: number; signins: number; active: number; premium: number };
+
+/** Per-day counts for the last `days` days (Vietnam time), newest first. */
+export function dailyStats(days = 30): DayStats[] {
+  const d = usersDb();
+  const since = Date.now() - days * DAY;
+  const byDay = (sql: string) => new Map((d.prepare(sql).all(TZ_MS, since) as { day: string; n: number }[]).map((r) => [r.day, r.n]));
+  const signups = byDay("SELECT date((created_at + ?) / 1000, 'unixepoch') day, COUNT(*) n FROM users WHERE created_at >= ? GROUP BY day");
+  const signins = byDay("SELECT date((at + ?) / 1000, 'unixepoch') day, COUNT(*) n FROM logins WHERE method IN ('password','google') AND at >= ? GROUP BY day");
+  const premium = byDay("SELECT date((at + ?) / 1000, 'unixepoch') day, COUNT(DISTINCT user_id) n FROM premium_events WHERE days > 0 AND at >= ? GROUP BY day");
+  const active = new Map((d.prepare("SELECT day, COUNT(*) n FROM activity WHERE day >= ? GROUP BY day").all(vnDay(since)) as { day: string; n: number }[]).map((r) => [r.day, r.n]));
+  const out: DayStats[] = [];
+  for (let i = 0; i < days; i++) {
+    const day = vnDay(Date.now() - i * DAY);
+    out.push({ day, signups: signups.get(day) ?? 0, signins: signins.get(day) ?? 0, active: active.get(day) ?? 0, premium: premium.get(day) ?? 0 });
+  }
+  return out;
+}
+
+/** When each kind of tracking started, so the page can say "no data before this". */
+export function statsSince() {
+  const d = usersDb();
+  const first = (sql: string) => (d.prepare(sql).get() as { t: number | null }).t;
+  return { signups: first("SELECT MIN(created_at) t FROM users"), logins: first("SELECT MIN(at) t FROM logins") };
+}
+
+export function allUsersForTiers(): User[] {
+  return usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at, premium_until FROM users").all() as User[];
 }
