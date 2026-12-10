@@ -77,8 +77,8 @@ export function AlertsView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line">
-                <Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th><Th>Setup</Th>
-                <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>Profit %</Th><Th left>Risk Management</Th>
+                <Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
+                <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
               </tr>
             </thead>
             <tbody>
@@ -161,12 +161,12 @@ function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" 
           <div className="text-[13px]">{status}</div>
         </div>
       </Td>
-      <Td>{kind === "watch" || !r.rr ? <span className="text-muted">—</span> : <span className="whitespace-nowrap">R:R {r.rr.toFixed(1)}</span>}</Td>
       {kind === "watch" ? <><Td muted>—</Td><Td muted>—</Td><Td muted>—</Td></> : <>
         <Td>{price(r.entry)}</Td>
         <Td><span className="text-short">{price(r.stop)}</span></Td>
         <Td><span className="text-long">{price(r.target)}</span></Td>
       </>}
+      <Td muted={kind === "watch" || !r.rr}>{kind === "watch" || !r.rr ? "—" : r.rr.toFixed(1)}</Td>
       <Td>
         {profit === null || profit === undefined ? <span className="text-muted">—</span>
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}
