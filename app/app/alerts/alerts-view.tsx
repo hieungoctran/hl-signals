@@ -5,6 +5,7 @@ import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
+import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 
@@ -148,9 +149,9 @@ function BoardRow({ r, kind }: { r: SetupRow; kind: "open" | "watch" | "closed" 
   }
 
   return (
-    <tr className="border-t border-line hover:bg-surface-2/60">
+    <tr className="group border-t border-line hover:bg-surface-2/60">
       <Td>
-        <TickerLink coin={r.coin} />
+        <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
       </Td>
       <Td>{price(px)}</Td>
       <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>

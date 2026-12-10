@@ -7,6 +7,7 @@ import { Td } from "@/components/ui";
 import type { CoinRow, SetupRow } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { isStock, ticker } from "@/lib/markets";
+import { RowTradeButton } from "@/components/trade-button";
 
 // The watchlist lives in this browser (localStorage); the Alerts page is admin-only, so one person, one list.
 const KEY = "alerts_watch";
@@ -140,11 +141,12 @@ export function WatchRow({ coin, c, setup, onRemove }: { coin: string; c?: CoinR
   }
 
   return (
-    <tr className="border-t border-line hover:bg-surface-2/60">
+    <tr className="group border-t border-line hover:bg-surface-2/60">
       <Td>
         <span className="flex items-center gap-2">
           <TickerLink coin={coin} />
           <button onClick={onRemove} title="Stop watching" className="text-short/70 hover:text-short">✕</button>
+          <RowTradeButton coin={coin} />
         </span>
       </Td>
       <Td>{price(px)}</Td>
