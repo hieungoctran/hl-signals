@@ -54,7 +54,6 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
   const wins = rets.filter((x) => x > 0).length;
   const targets = closed.filter(({ row }) => row.outcome === "hit_target").length;
   const sumR = rs.reduce((a, x) => a + x, 0);
-  const avgRR = all.length ? all.reduce((a, { row }) => a + (row.rr ?? 0), 0) / all.length : null;
 
   return (
     <Panel
@@ -67,13 +66,12 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
       }
     >
       {/* Record */}
-      <div className="grid grid-cols-2 gap-3 border-b border-line p-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 border-b border-line p-4 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="Closed" value={String(closed.length)} hint={`${all.length - closed.length} still open`} />
         <Stat label="Win rate" value={rets.length ? pct(wins / rets.length, 0, false) : "—"} hint={`${wins} of ${rets.length} in profit`} />
         <Stat label="Target hit" value={closed.length ? pct(targets / closed.length, 0, false) : "—"} hint={`${targets} reached target`} />
         <Stat label="Avg result" value={rs.length ? rText(sumR / rs.length) : "—"} hint={rets.length ? `${pct(rets.reduce((a, x) => a + x, 0) / rets.length)} per trade` : "per trade"} />
         <Stat label="Total" value={rs.length ? rText(sumR) : "—"} hint="1R = what the stop risks" />
-        <Stat label="Planned R:R" value={avgRR ? avgRR.toFixed(1) : "—"} hint="average at entry" />
       </div>
 
       {shown.length === 0 ? (
