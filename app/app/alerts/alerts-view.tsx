@@ -104,7 +104,7 @@ export function AlertsView() {
       </section>
 
       {/* Everything else, out of the way */}
-      <details className="group">
+      <details className="group" open>
         <summary className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-fg">
           <span className="transition group-open:rotate-90">▸</span> Full signal history
         </summary>
