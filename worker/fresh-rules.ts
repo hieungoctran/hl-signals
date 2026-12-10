@@ -45,8 +45,8 @@ export const ladderStop = (peakR: number) =>
 export const FRESH_RULES: FreshRule[] = [
   // Tightened Dec 10, 2026 (docs/signal-rules.md): crypto fresh window 24h → 12h and the fresh group nearly unanimous;
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
-  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 5, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
-    dip: { k: 0.25, waitH: 12, cancelK: 0.5 } },
+  // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
+  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 72, exit: "target" },
 ];
 
@@ -218,8 +218,9 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         AND params_id IN (${FRESH_RULES.map(() => "?").join(",")})`).all(...FRESH_RULES.map((x) => x.id)) as
         { id: number; params_id: string; coin: string; side: number; watch_at: number; entry_lo: number; entry_hi: number; ctx: string | null }[]) {
       const rule = FRESH_RULES.find((x) => x.id === w.params_id);
+      if (!rule?.dip) { drop.run(now, "dip_off", w.id); continue; } // waiting switched off: let the coin signal again
       const px = prices.get(w.coin);
-      if (!rule?.dip || !px) continue;
+      if (!px) continue;
       const s = w.side;
       if (s * (px - w.entry_hi) >= 0) { drop.run(now, "trader_profit", w.id); continue; }
       if (now - w.watch_at >= rule.dip.waitH * HOUR) { drop.run(now, "no_dip", w.id); continue; }
