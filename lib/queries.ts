@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { LIVE_SETUP_PARAMS, setupId } from "@/worker/setups";
 
 export type Status = {
   ready: boolean;
@@ -296,18 +297,22 @@ export type SetupStats = {
   wins: number; avg_ret: number | null; n24: number; w24: number; avg24: number | null;
 };
 
+/** The rule set users see; the other variants keep running in the background for comparison only. */
+const LIVE_SETUP_IDS = (["crypto", "stocks"] as const).map((m) => setupId(m, LIVE_SETUP_PARAMS[m]));
+
 export function getSetups() {
   if (!getDb()) return null;
   const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'setups'");
   if (!has?.n) return { status: getStatus(), open: [], watching: [], history: [], stats: [] };
   const cols = "s.*, pr.mark_px, pr.prev_day_px";
+  const live = `s.params_id IN (${LIVE_SETUP_IDS.map(() => "?").join(",")})`;
   const open = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
-    WHERE s.state = 'entry' ORDER BY s.entry_at DESC`);
+    WHERE s.state = 'entry' AND ${live} ORDER BY s.entry_at DESC`, ...LIVE_SETUP_IDS);
   const watching = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
-    WHERE s.state = 'watching' ORDER BY s.watch_at DESC`);
+    WHERE s.state = 'watching' AND ${live} ORDER BY s.watch_at DESC`, ...LIVE_SETUP_IDS);
   // Every signal that reached an entry, open or closed: the record history.
   const history = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
-    WHERE s.entry_at IS NOT NULL ORDER BY s.entry_at DESC LIMIT 600`);
+    WHERE s.entry_at IS NOT NULL AND ${live} ORDER BY s.entry_at DESC LIMIT 600`, ...LIVE_SETUP_IDS);
   const stats = all<SetupStats>(`SELECT params_id, COUNT(*) watched, SUM(entry_at IS NOT NULL) entries,
       SUM(outcome IN ('hit_target','hit_stop','expired')) closed, SUM(outcome = 'hit_target') target,
       SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
