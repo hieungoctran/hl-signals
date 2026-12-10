@@ -84,7 +84,7 @@ R = khoảng cắt lỗ ban đầu (1 lần biến động ngày).
   - Lệnh chỉ đóng khi chạm cắt lỗ. Nếu cắt lỗ lúc đó đã ở vùng lời, kết quả ghi là "Profit locked".
   - Trên trang Alerts, cột STOP là mức cắt lỗ hiện tại, cột TARGET là giá mà ở đó cắt lỗ sẽ được dời lên bậc tiếp theo.
   - Backtest 10 ngày: tổng lời crypto +14.9R so với +7.8R khi chốt ở +0.5R. Nhưng toàn bộ phần lời thêm đến từ giai đoạn có xu hướng mạnh; ở giai đoạn đi ngang, bậc thang thua (−0.40R/lệnh, đúng 33%). Winrate sẽ thấp hơn trước (khoảng 60%), đổi lại có lệnh lời lớn.
-- **Chốt lời cả giỏ (từ 10/12/2026, chưa backtest):** cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này chỉ nghỉ **1 giờ** (thay vì 12 giờ) rồi có thể vào lại. Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
+- **Chốt lời cả giỏ (từ 10/12/2026, chưa backtest):** cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này **không phải nghỉ**: đủ điều kiện vào lệnh là vào lại ngay (lệnh đóng theo cách thường vẫn nghỉ 12 giờ). Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
   - Chạy ẩn `no_basket` theo dõi tiếp các lệnh đó với cách thoát cũ, để báo cáo hằng ngày so: chốt giỏ thu được bao nhiêu R so với để tự chạy.
 
 ## So sánh cách thoát lệnh: chạy ẨN cho lệnh Alerts
@@ -202,7 +202,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
-| 2026-12-10 | **Chốt lời cả giỏ** khi tổng lệnh Alerts đang mở ≥ +3R; mã bị chốt giỏ nghỉ 1 giờ. Worker quản lý lệnh Alerts mỗi 10 giây bằng giá từ luồng giao dịch real-time | Theo quyết định của chủ sản phẩm; chưa backtest, đang so sánh ẩn với `no_basket` |
+| 2026-12-10 | **Chốt lời cả giỏ** khi tổng lệnh Alerts đang mở ≥ +3R; mã bị chốt giỏ không phải nghỉ, đủ điều kiện là vào lại. Worker quản lý lệnh Alerts mỗi 10 giây bằng giá từ luồng giao dịch real-time | Theo quyết định của chủ sản phẩm; chưa backtest, đang so sánh ẩn với `no_basket` |
 | 2026-12-10 | Thêm báo cáo Alerts hằng ngày (07:15 giờ VN, trang /app/report) và lưu bối cảnh lúc vào lệnh. Bảng Alerts có dòng tổng Profit % và R dưới Entry signals | Rút kinh nghiệm từ lệnh thật; quy tắc không đổi |
 | 2026-12-10 | Crypto trên Alerts chuyển sang **khóa lời bậc thang, không giới hạn thời gian**; stocks giữ chốt hết ở +0.5R | Theo quyết định của chủ sản phẩm, sau backtest |
 | 2026-12-10 | Chạy ẩn 2 cách thoát lệnh (bậc thang, chốt nửa + bậc thang) song song với Alerts | Backtest chưa đủ chắc; so trên dữ liệu thật |

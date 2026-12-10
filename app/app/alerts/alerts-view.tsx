@@ -95,61 +95,85 @@ export function AlertsView() {
 
 
       {/* The board */}
+      {/* The board: one header, then each section scrolls on its own past 10 rows (same fixed columns throughout). */}
       <section className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-line">
-                <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
-                <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {watched.length > 0 && <>
-                <GroupHead label="Your watchlist" n={watched.length} />
+          <div className="min-w-[1180px]">
+            <div className="overflow-y-hidden [scrollbar-gutter:stable]">
+              <table className="w-full table-fixed text-sm">
+                <BoardCols />
+                <thead>
+                  <tr className="border-b border-line">
+                    <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
+                    <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
+                  </tr>
+                </thead>
+              </table>
+            </div>
+            {watched.length > 0 && (
+              <BoardSection label="Your watchlist" n={watched.length}>
                 {watched.map((coin, i) => (
                   <WatchRow key={coin} n={i + 1} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
                 ))}
-              </>}
-              <GroupHead label="Entry signals" n={open.length + lockedOpen} />
+              </BoardSection>
+            )}
+            <BoardSection label="Entry signals" n={open.length + lockedOpen}
+              after={open.length > 0 || lockedOpen > 0
+                ? <>{open.length > 0 && <TotalRow rows={open} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
               {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
               {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
-              {open.length > 0 && <TotalRow rows={open} />}
-              {lockedOpen > 0 && <LockedRow n={lockedOpen} />}
-
-              <GroupHead label="Watching Pro Trade" n={watching.length + stars.length} />
+            </BoardSection>
+            <BoardSection label="Watching Pro Trade" n={watching.length + stars.length}>
               {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
               {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
               {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
-
-              <GroupHead label="Closed · last 24h" n={closed.length} />
+            </BoardSection>
+            <BoardSection label="Closed · last 24h" n={closed.length}>
               {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
               {closed.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="closed" full={full} />)}
-            </tbody>
-          </table>
+            </BoardSection>
+          </div>
         </div>
       </section>
 
-      {/* Everything else, out of the way */}
-      <details className="group" open>
-        <summary className="flex cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-muted hover:text-fg">
-          <span className="transition group-open:rotate-90">▸</span> Full signal history
-        </summary>
-        <div className="mt-4 space-y-6">
-          <SignalHistory rows={data.history} now={now} />
-        </div>
-      </details>
+      <SignalHistory rows={data.history} now={now} />
     </div>
   );
 }
 
-function GroupHead({ label, n }: { label: string; n: number }) {
+/** Column widths shared by the header and every section's table, so they line up. */
+function BoardCols() {
   return (
-    <tr className="border-t border-line bg-surface-2">
-      <td colSpan={11} className="px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+    <colgroup>
+      <col className="w-10" /><col className="w-[230px]" /><col className="w-[100px]" /><col className="w-[84px]" /><col className="w-[180px]" />
+      <col className="w-[112px]" /><col className="w-[108px]" /><col className="w-[108px]" /><col className="w-[60px]" /><col className="w-[90px]" /><col />
+    </colgroup>
+  );
+}
+
+/** Rows shown before a section scrolls. */
+const SECTION_ROWS = 10;
+const ROW_PX = 46;
+
+/** A section of the board: its heading, then its rows, scrolling past SECTION_ROWS; `after` stays below the scroll. */
+function BoardSection({ label, n, children, after }: { label: string; n: number; children: React.ReactNode; after?: React.ReactNode }) {
+  return (
+    <>
+      <div className="border-t border-line bg-surface-2 px-4 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
         {label} · {n}
-      </td>
-    </tr>
+      </div>
+      <div className="overflow-y-auto [scrollbar-gutter:stable]" style={{ maxHeight: SECTION_ROWS * ROW_PX + 4 }}>
+        <table className="w-full table-fixed text-sm">
+          <BoardCols />
+          <tbody>{children}</tbody>
+        </table>
+      </div>
+      {after && (
+        <div className="overflow-y-hidden [scrollbar-gutter:stable]">
+          <table className="w-full table-fixed text-sm"><BoardCols /><tbody>{after}</tbody></table>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -16,8 +16,6 @@ const HOUR = 3_600_000;
 const COOLDOWN_H = 12;
 /** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market. */
 export const BASKET_R = 3;
-/** A coin closed by the basket take-profit may be entered again after this long (instead of COOLDOWN_H). */
-const BASKET_COOLDOWN_H = 1;
 
 export type FreshRule = {
   id: string; market: Market;
@@ -141,11 +139,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number;
       sl0: number; hi: number | null; lo: number | null }[];
   // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest);
-  // a trade closed by the basket take-profit only blocks its coin for 1h after the close.
+  // a trade closed by the basket take-profit does not block its coin: it may be entered again as soon as the rule fires.
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
   for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE entry_at >= ?
-      AND (outcome IS NULL OR outcome != 'basket_tp' OR closed_at >= ?) AND params_id IN (${ids.map(() => "?").join(",")})`)
-    .all(now - COOLDOWN_H * HOUR, now - BASKET_COOLDOWN_H * HOUR, ...ids) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
+      AND (outcome IS NULL OR outcome != 'basket_tp') AND params_id IN (${ids.map(() => "?").join(",")})`)
+    .all(now - COOLDOWN_H * HOUR, ...ids) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.

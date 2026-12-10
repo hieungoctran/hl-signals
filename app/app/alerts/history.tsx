@@ -38,14 +38,22 @@ const dur = (ms: number) => {
 const rText = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`);
 const tone = (x: number | null) => (x === null ? "" : x >= 0 ? "text-long" : "text-short");
 
+/** Signals per page of the full history. */
+const PAGE_SIZE = 20;
+
 export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [market, setMarket] = useState<Market>("all");
+  const [showTable, setShowTable] = useState(false);
+  const [page, setPage] = useState(0);
 
   const all = group(rows, (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`)
     .filter(({ row }) => market === "all" || (market === "stocks") === isStock(row.coin))
     .map((g) => ({ ...g, m: measure(g.row) }));
   const shown = all.filter(({ m }) => filter === "all" || (filter === "open") === m.open);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const pg = Math.min(page, pages - 1);
+  const pageRows = shown.slice(pg * PAGE_SIZE, (pg + 1) * PAGE_SIZE);
 
   // Track record over closed signals only.
   const closed = all.filter(({ m }) => !m.open);
@@ -60,8 +68,8 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
       title={<>Signal history <span className="font-normal text-muted">· {all.length} signals, {all.length - closed.length} open</span></>}
       right={
         <div className="flex flex-wrap items-center gap-2">
-          <Pills value={market} onChange={setMarket} options={[{ id: "all", label: "All" }, { id: "crypto", label: "Crypto" }, { id: "stocks", label: "Stocks" }]} />
-          <Pills value={filter} onChange={setFilter} options={[{ id: "all", label: "All" }, { id: "open", label: "Open" }, { id: "closed", label: "Closed" }]} />
+          <Pills value={market} onChange={(v) => { setMarket(v); setPage(0); }} options={[{ id: "all", label: "All" }, { id: "crypto", label: "Crypto" }, { id: "stocks", label: "Stocks" }]} />
+          <Pills value={filter} onChange={(v) => { setFilter(v); setPage(0); }} options={[{ id: "all", label: "All" }, { id: "open", label: "Open" }, { id: "closed", label: "Closed" }]} />
         </div>
       }
     >
@@ -74,9 +82,16 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
         <Stat label="Total" value={rs.length ? rText(sumR) : "—"} hint="1R = what the stop risks" />
       </div>
 
-      {shown.length === 0 ? (
+      {/* The full list only on request, a page at a time. */}
+      <div className="flex justify-center border-b border-line px-5 py-3">
+        <button type="button" onClick={() => setShowTable((v) => !v)}
+          className="rounded-full border border-line px-4 py-1.5 text-sm font-semibold text-muted transition hover:bg-surface-2 hover:text-fg">
+          {showTable ? "Hide full signal history" : `Show full signal history (${shown.length})`}
+        </button>
+      </div>
+      {!showTable ? null : shown.length === 0 ? (
         <p className="px-5 py-4 text-sm text-muted">No signals here yet.</p>
-      ) : (
+      ) : (<>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -86,7 +101,7 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ row: r, settings, m }) => {
+              {pageRows.map(({ row: r, settings, m }) => {
                 const o = m.open ? { label: "Open", cls: "bg-brand-soft text-brand" } : OUTCOME[r.outcome ?? ""] ?? { label: r.outcome ?? "—", cls: "bg-surface-2 text-muted" };
                 return (
                   <tr key={r.id} className="border-t border-line align-top">
@@ -117,7 +132,16 @@ export function SignalHistory({ rows, now }: { rows: SetupRow[]; now: number }) 
             </tbody>
           </table>
         </div>
-      )}
+        {pages > 1 && (
+          <div className="flex items-center justify-center gap-3 border-t border-line px-5 py-3 text-sm">
+            <button type="button" disabled={pg === 0} onClick={() => setPage(pg - 1)}
+              className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">← Prev</button>
+            <span className="num text-muted">Page {pg + 1} of {pages} · {pg * PAGE_SIZE + 1}–{Math.min((pg + 1) * PAGE_SIZE, shown.length)} of {shown.length}</span>
+            <button type="button" disabled={pg >= pages - 1} onClick={() => setPage(pg + 1)}
+              className="rounded-full border border-line px-3 py-1 font-semibold disabled:opacity-40 hover:enabled:bg-surface-2">Next →</button>
+          </div>
+        )}
+      </>)}
       <p className="border-t border-line px-5 py-3 text-xs text-muted">
         R = result measured in units of the risk taken: −1R is a full stop-out. Stocks: all out at +0.5R. Crypto: no fixed target; at +1R the stop locks +0.5R, at +1.5R it locks +1R, and so on.
         Best · worst = furthest the price moved for and against the trade while it was open.
