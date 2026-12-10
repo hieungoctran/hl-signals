@@ -9,13 +9,12 @@ import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
 import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
-import { FreeNote, UpgradeButton, type Gate } from "@/components/premium";
+import { UpgradeButton, type Gate } from "@/components/premium";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; gate?: Gate };
 
 /** Free limits written on this page; the server trims the entries (FREE_LIMITS in lib/entitlements). */
 const FREE_WATCH = 3;
-const FREE_ENTRIES = 2;
 
 const DAY = 86_400_000;
 const CLOSED: Record<string, { label: string; cls: string }> = {
@@ -79,9 +78,6 @@ export function AlertsView() {
         <AddTicker coins={coins} watched={watched} onAdd={watch.add} limit={full ? undefined : FREE_WATCH} />
       </div>
 
-      {!full && (
-        <FreeNote>Free shows the {FREE_ENTRIES} newest entry signals, without notifications, and up to {FREE_WATCH} watched tickers. Premium shows every entry the moment it triggers.</FreeNote>
-      )}
 
       {/* The board */}
       <section className="card overflow-hidden">
@@ -145,10 +141,10 @@ function LockedRow({ n }: { n: number }) {
   return (
     <tr className="border-t border-line bg-brand-soft/30">
       <td colSpan={10} className="px-4 py-3">
-        <div className="flex flex-wrap items-center justify-center gap-3 text-sm">
-          <span className="flex items-center gap-2 font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
+        <div className="flex flex-col items-center gap-2 text-center text-sm">
+          <span className="font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
           <span className="text-xs text-muted">Older entries with their entry, stop and target are Premium.</span>
-          <UpgradeButton />
+          <UpgradeButton className="mt-1" />
         </div>
       </td>
     </tr>
