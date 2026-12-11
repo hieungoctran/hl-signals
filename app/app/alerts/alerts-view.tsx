@@ -50,7 +50,9 @@ export function AlertsView() {
   const stars = (data.stars ?? []).filter((r) => !shownCoins.has(r.coin))
     .filter((r, i, a) => a.findIndex((x) => x.coin === r.coin) === i);
   const closed = group(data.history.filter((r) => r.state === "closed" && (r.closed_at ?? 0) > now - DAY),
-    (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row);
+    (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row)
+    // Winners first (biggest profit on top), then the losers; the latest close first among equal results.
+    .sort((x, y) => (y.ret ?? -1e9) - (x.ret ?? -1e9) || (y.closed_at ?? 0) - (x.closed_at ?? 0));
   const longs = open.filter((r) => r.side > 0).length;
   const full = data.gate?.full ?? true;
   const lockedOpen = data.gate?.locked.open ?? 0;
