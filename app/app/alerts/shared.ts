@@ -22,5 +22,5 @@ export const OUTCOME: Record<string, { label: string; cls: string }> = {
   expired: { label: "Expired", cls: "bg-surface-2 text-muted" },
   closed_early: { label: "Closed", cls: "bg-surface-2 text-muted" },
   trader_exit: { label: "Trader exit", cls: "bg-surface-2 text-muted" },
-  manual_close: { label: "Closed by admin", cls: "bg-surface-2 text-muted" },
+  manual_close: { label: "Closed", cls: "bg-surface-2 text-muted" },
 };

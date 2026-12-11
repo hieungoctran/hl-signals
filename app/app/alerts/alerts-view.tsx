@@ -27,7 +27,7 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
   expired: { label: "EXPIRED", cls: "text-muted" },
   closed_early: { label: "CLOSED", cls: "text-muted" },
   trader_exit: { label: "TRADER EXIT", cls: "text-muted" },
-  manual_close: { label: "CLOSED BY ADMIN", cls: "text-muted" },
+  manual_close: { label: "CLOSED", cls: "text-muted" },
 };
 
 /** How often the board reloads; the worker manages Alerts trades every 10s. */
