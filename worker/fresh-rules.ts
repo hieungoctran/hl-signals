@@ -181,6 +181,9 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const fill = db.prepare(`UPDATE setups SET state='entry', entry_at=?, entry=?, entry_lo=?, entry_hi=?, stop=?, target=?, rr=?, hi=?, lo=?, stop0=?
     WHERE id=?`);
   const drop = db.prepare("UPDATE setups SET state='dropped', closed_at=?, outcome=? WHERE id=?");
+  // A watch-only row carries the levels the trade would have had (entry, stop, target), but is never entered.
+  const watchLevels = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry, stop, target, rr, stop0, crowd, adders, ctx)
+    VALUES(?,?,?,'watching',?,?,?,?,?,?,?,?,?)`);
   const trail = db.prepare(`UPDATE setups SET stop=?, target=?, hi=?, lo=?, rr=${LADDER.start}, stop0=COALESCE(stop0, ?) WHERE id=?`);
   let opened = 0, closed = 0, basketLog: string | null = null;
 
@@ -278,9 +281,10 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
         if (rule.sides && !rule.sides.includes(side)) {
           stillWatched.add(key);
-          if (!watchOnly.has(key)) {
-            watch.run(rule.id, coin, side, now, null, null, null, counted.length, fresh,
-              JSON.stringify({ ...entryContext(db, coin, now, vol ?? 0, counted, bias, fresh), watchOnly: true }));
+          if (!watchOnly.has(key) && vol) {
+            const lv = levels(rule, side, px, vol);
+            watchLevels.run(rule.id, coin, side, now, px, lv.stop, lv.target, lv.rr, lv.stop, counted.length, fresh,
+              JSON.stringify({ ...entryContext(db, coin, now, vol, counted, bias, fresh), watchOnly: true }));
             watchOnly.set(key, 0);
           }
           continue;

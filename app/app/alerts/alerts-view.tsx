@@ -293,7 +293,7 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
           <div className="text-[13px]">{status}</div>
         </div>
       </Td>
-      {kind === "watch" ? <>
+      {kind === "watch" && !watchOnly ? <>
         <Td>{r.entry_lo ? <span title="Wait price: entry when the price gets here">{price(r.entry_lo)}</span>
           : r.params_id.startsWith("fresh:") && !watchOnly ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>}</Td>
         <Td muted>—</Td><Td muted>—</Td></> : <>
@@ -301,7 +301,7 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
         <Td><span className="text-short">{price(r.stop)}</span></Td>
         <Td><span className="text-long">{price(r.target)}</span></Td>
       </>}
-      <Td muted={kind === "watch" || !r.rr}>{kind === "watch" || !r.rr ? "—" : r.rr.toFixed(1)}</Td>
+      <Td muted={(kind === "watch" && !watchOnly) || !r.rr}>{(kind === "watch" && !watchOnly) || !r.rr ? "—" : r.rr.toFixed(1)}</Td>
       <Td>
         {profit === null || profit === undefined ? <span className="text-muted">—</span>
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}

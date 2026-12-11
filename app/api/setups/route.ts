@@ -25,7 +25,8 @@ export async function GET() {
   return Response.json({
     // A crypto signal waiting for its dip: free users see that it waits, not the wait price.
     ...data, open, history: data.history.filter(visible), stats: [],
-    watching: data.watching.map((r) => (r.params_id.startsWith("fresh:") ? { ...r, entry_lo: null, entry_hi: null, crowd_entry: null } : r)),
+    watching: data.watching.map((r) => (r.params_id.startsWith("fresh:")
+      ? { ...r, entry_lo: null, entry_hi: null, crowd_entry: null, entry: null, stop: null, target: null, stop0: null } : r)),
     gate: { tier, full, locked: { open: hidden } } satisfies Gate,
   });
 }
