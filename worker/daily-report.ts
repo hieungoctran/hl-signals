@@ -53,7 +53,7 @@ const fR = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
 const FEATURES: { name: string; label: (t: Trade) => string | null }[] = [
   { name: "Chiều lệnh", label: (t) => (t.side > 0 ? "Long" : "Short") },
   // Which rule entered: stocks run two; crypto moved from v1 to v2 on Dec 11, 2026.
-  { name: "Luật vào", label: (t) => (t.rule.endsWith(":trust") ? "Admin trust" : t.rule === "fresh:stocks:top5" ? "Trader ≥ 95 lỗ ≥ 5% + đa số" : t.rule === "fresh:stocks:dip" ? "≥ 3 trader score ≥ 95 lỗ ≥ 3%" : t.rule === "fresh:crypto:v2" ? "≥ 6 trader vào trong 2h"
+  { name: "Luật vào", label: (t) => (t.rule.endsWith(":trust") ? "Admin trust" : t.rule === "fresh:stocks:top5" ? "Trader ≥ 95 lỗ ≥ 5% + đa số" : t.rule === "fresh:stocks:dip" ? "≥ 3 trader score ≥ 95 lỗ ≥ 3%" : t.rule === "fresh:crypto:v2" ? "≥ 4 trader vào trong 2h"
     : t.market === "stocks" ? "Đồng thuận + lệnh mới" : "Đồng thuận top 25% (cũ)") },
   { name: "Giờ vào (VN)", label: (t) => { const h = t.ctx?.hourVN ?? (new Date(t.entryAt).getUTCHours() + 7) % 24; return h < 6 ? "00–06h" : h < 12 ? "06–12h" : h < 18 ? "12–18h" : "18–24h"; } },
   { name: "Mã", label: (t) => t.coin.replace(/^xyz:/, "") },
