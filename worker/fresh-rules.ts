@@ -16,8 +16,8 @@ import { marketOf, type Market } from "./signals.ts";
 const HOUR = 3_600_000;
 const COOLDOWN_H = 12;
 /** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market.
- * 0 = off: each trade runs to its own exit (switched off Dec 11, 2026 to test closing trades one by one; it was 3). */
-export const BASKET_R = 0;
+ * 0 = off: each trade runs to its own exit (off on Dec 11, 2026 to test closing trades one by one; back on at 3 the same day). */
+export const BASKET_R = 3;
 
 export type FreshRule = {
   id: string; market: Market;
