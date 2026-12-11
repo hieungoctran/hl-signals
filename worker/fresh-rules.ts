@@ -83,15 +83,17 @@ export const FRESH_RULES: FreshRule[] = [
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
-  // Stocks (Dec 11, 2026): a trader with a shown score of 95+ is down 5% or more from their entry, and more than half
-  // of the followed traders holding the stock (by head count) are on that side too. +0.5R / -1R.
-  { id: "fresh:stocks:top5", market: "stocks", topOnly: false, minTraders: 1, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+  // Stocks, the one stocks rule (Dec 11, 2026): the crowd is the followed traders with a shown score of 80+ holding the
+  // stock (3 or more); more than half of them (by head count) on one side, and on that side a trader rated 95+ is down
+  // 5% or more from their entry. +0.5R / -1R.
+  { id: "fresh:stocks:top5", market: "stocks", topOnly: false, minFill: 0.8, minTraders: 3, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 1, pct: 0.05, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Retired Dec 11, 2026 (replaced by top5): 3+ traders rated 95+ each down 3%+, any side. Open trades run to their exits.
   { id: "fresh:stocks:dip", off: true, market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 3, pct: 0.03, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Counted traders (holding the stock, and the consensus among them) must have a shown score of 95+ (Dec 11, 2026).
-  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minFill: 0.95, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
+  // Retired Dec 11, 2026 (merged into top5). Open trades run to their exits.
+  { id: "fresh:stocks:v1", off: true, market: "stocks", topOnly: false, minFill: 0.95, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
 
 /**
@@ -365,9 +367,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         side = sgn(bias);
         if (rule.underwater && !rule.minBias) {
           // No crowd condition: the side is where the traders are losing, the side with more of them down pct or more.
+          // With a crowd share, the side is the crowd's majority (by head count); otherwise where more traders are losing.
           const { pct, minScore } = rule.underwater;
           const downOn = (sd: number) => counted.filter((q) => (q.fill ?? 0) >= minScore && sgn(q.szi) === sd && q.entry_px && sd * (px / q.entry_px - 1) <= -pct).length;
-          side = downOn(1) >= downOn(-1) ? 1 : -1;
+          const longs = counted.filter((q) => q.szi > 0).length;
+          side = rule.crowdShare !== undefined ? (2 * longs >= counted.length ? 1 : -1) : downOn(1) >= downOn(-1) ? 1 : -1;
         }
         // Fresh agreement: positions (any followed trader) opened within freshH, weighted consensus on our side.
         let fw = 0, fwt = 0;
