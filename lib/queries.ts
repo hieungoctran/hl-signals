@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { FRESH_RULES } from "@/worker/fresh-rules";
 import { buildReport, type DailyReport } from "@/worker/daily-report";
+import { analyzeReviews, loadReviewed, type ReviewAnalysis, type ReviewedTrade } from "@/worker/entry-review";
 
 export type Status = {
   ready: boolean;
@@ -372,4 +373,16 @@ export function getDailyReport(day?: string): { report: DailyReport | null; days
     if (row) return { report: JSON.parse(row.json) as DailyReport, days, preview: false };
   }
   return { report: buildReport(db), days, preview: true };
+}
+
+/** The entry reviews (worker/entry-review.ts): one page of reviewed trades (optionally only the poor ones) and the analysis. */
+export function getEntryReviews(poorOnly: boolean, page: number, size = 20):
+  { analysis: ReviewAnalysis; trades: ReviewedTrade[]; total: number; page: number; pages: number } | null {
+  const db = getDb();
+  if (!db) return null;
+  const all = loadReviewed(db);
+  const list = poorOnly ? all.filter((t) => t.review.verdict === "poor") : all;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const p = Math.min(Math.max(1, page), pages);
+  return { analysis: analyzeReviews(db, all), trades: list.slice((p - 1) * size, p * size), total: list.length, page: p, pages };
 }

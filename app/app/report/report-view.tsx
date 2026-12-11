@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Td, Th } from "@/components/ui";
 import type { DailyReport, MarketReport, Stats } from "@/worker/daily-report";
+import { REASONS, VERDICTS, type ReviewAnalysis, type ReviewedTrade, type Verdict } from "@/worker/entry-review";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const fR = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
@@ -15,11 +16,8 @@ function StatLine({ s }: { s: Stats }) {
 function Market({ m }: { m: MarketReport }) {
   const name = m.market === "crypto" ? "Crypto" : "Stocks";
   return (
-    <section className="card space-y-5 p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-xl font-bold">{name}</h2>
-        <span className="text-xs text-muted">{m.open} lệnh đang mở · {m.withContext}/{m.all.n} lệnh có dữ liệu bối cảnh</span>
-      </div>
+    <Fold title={name} summary={<><StatLine s={m.all} /> · {m.open} đang mở</>}>
+      <div className="text-xs text-muted">{m.withContext}/{m.all.n} lệnh có dữ liệu bối cảnh</div>
       <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Box label="Tất cả lệnh đã đóng"><StatLine s={m.all} /><div className="text-xs text-muted">Backtest: {pct(m.expected.win)} · {fR(m.expected.avgR)}/lệnh</div></Box>
         <Box label="24 giờ qua"><StatLine s={m.last24h} /></Box>
@@ -41,7 +39,7 @@ function Market({ m }: { m: MarketReport }) {
       <div className="text-xs text-muted">Kết quả: {Object.entries(m.outcomes).map(([k, v]) => `${OUTCOMES[k] ?? k} ${v}`).join(" · ") || "—"}</div>
 
       <div>
-        <h3 className="mb-2 font-semibold">Gợi ý bộ lọc <span className="text-xs font-normal text-muted">(chỉ gợi ý; quy tắc chỉ đổi khi bạn duyệt)</span></h3>
+        <h3 className="mb-2 text-sm font-semibold">Gợi ý bộ lọc <span className="text-xs font-normal text-muted">(chỉ gợi ý; quy tắc chỉ đổi khi bạn duyệt)</span></h3>
         {m.suggestions.length ? (
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {m.suggestions.map((s) => (
@@ -51,8 +49,8 @@ function Market({ m }: { m: MarketReport }) {
         ) : <p className="text-sm text-muted">Chưa có bộ lọc nào giúp ích ở cả hai nửa dữ liệu.</p>}
       </div>
 
+      <SubFold title={`Theo nhóm (${m.groups.length})`}>
       <div className="overflow-x-auto">
-        <h3 className="mb-2 font-semibold">Theo nhóm</h3>
         <table className="w-full text-sm">
           <thead><tr><Th left>Yếu tố</Th><Th left>Nhóm</Th><Th>Lệnh</Th><Th>Winrate</Th><Th>TB / lệnh</Th><Th>Tổng</Th><Th>Nửa đầu</Th><Th>Nửa sau</Th></tr></thead>
           <tbody>
@@ -71,18 +69,129 @@ function Market({ m }: { m: MarketReport }) {
           </tbody>
         </table>
       </div>
-    </section>
+      </SubFold>
+    </Fold>
   );
 }
+
+/** A card that shows only its title and a one-line summary until opened. */
+function Fold({ title, summary, open, children }: { title: React.ReactNode; summary?: React.ReactNode; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="card group" open={open}>
+      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 gap-y-1 p-5 [&::-webkit-details-marker]:hidden">
+        <span className="text-muted transition-transform group-open:rotate-90">▸</span>
+        <h2 className="text-lg font-bold">{title}</h2>
+        {summary && <span className="text-sm text-muted">{summary}</span>}
+      </summary>
+      <div className="space-y-5 border-t border-line p-5">{children}</div>
+    </details>
+  );
+}
+/** A smaller fold inside a card. */
+function SubFold({ title, open, children }: { title: React.ReactNode; open?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="group/sub" open={open}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        <span className="text-muted transition-transform group-open/sub:rotate-90">▸</span>{title}
+      </summary>
+      <div className="mt-3">{children}</div>
+    </details>
+  );
+}
+
+const VERDICT_CLS: Record<Verdict, string> = { good: "bg-long/10 text-long", fair: "bg-surface-2 text-muted", poor: "bg-short/10 text-short" };
+
+function Reviews({ data, poorOnly, listOpen }: { data: NonNullable<Props["reviews"]>; poorOnly: boolean; listOpen: boolean }) {
+  const { analysis: a, trades, total, page, pages } = data;
+  const avoid = a.factors.filter((f) => f.avoid);
+  const count = (m: string) => { const c = a.counts[m]; return c ? `${c.good} hiệu quả · ${c.fair} tạm · ${c.poor} kém` : "—"; };
+  const href = (p: { rv?: string; rp?: number }) => `/app/report?${new URLSearchParams({ ...(p.rv ? { rv: p.rv } : {}), ...(p.rp && p.rp > 1 ? { rp: String(p.rp) } : {}) })}`;
+  return (
+    <Fold title="Đánh giá lệnh vào" open={listOpen}
+      summary={<>Crypto {count("crypto")} · Stocks {count("stocks")} · <b className={avoid.length ? "text-short" : ""}>{avoid.length} điều nên tránh</b></>}>
+      <div className="text-sm">
+        {avoid.length ? <ul className="list-disc space-y-1 pl-5">{avoid.map((f) => <li key={f.market + f.key}><b>{f.market}</b>: {f.text}</li>)}</ul>
+          : <p className="text-muted">Chưa có lý do nào đủ dữ liệu và kém nhất quán để nên tránh. Một lý do chỉ bị đánh dấu khi có ít nhất 10 lệnh và kém hơn ở cả hai nửa dữ liệu.</p>}
+        {a.pending > 0 && <p className="mt-1 text-xs text-muted">{a.pending} lệnh vừa đóng đang chờ chấm (cần 4 giờ sau khi vào để xem phản ứng của trader).</p>}
+      </div>
+
+      <SubFold title={`Từng lý do: có so với không có (${a.factors.length})`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr><Th left>Thị trường</Th><Th left>Lý do</Th><Th>Có</Th><Th>Không có</Th><Th>Trong lệnh kém</Th><Th left>Kết luận</Th></tr></thead>
+            <tbody>{a.factors.map((f) => (
+              <tr key={f.market + f.key} className={`border-t border-line ${f.avoid ? "bg-short/5" : ""}`}>
+                <td className="px-3 py-2 text-left">{f.market}</td>
+                <td className="px-3 py-2 text-left">{f.avoid ? "⚠ " : ""}{f.label}</td>
+                <Td>{f.with.n} · <span className={tone(f.with.avgR)}>{fR(f.with.avgR)}</span></Td>
+                <Td muted>{f.without.n} · {fR(f.without.avgR)}</Td>
+                <Td muted>{pct(f.inPoor)}</Td>
+                <td className="px-3 py-2 text-left text-xs text-muted">{f.avoid ? "Nên tránh" : f.text}</td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+      </SubFold>
+
+      <SubFold open={listOpen} title={`Danh sách lệnh (${total}${poorOnly ? " kém" : ""})`}>
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+          <Link href={href({ rv: "all" })} className={`rounded-full border border-line px-2.5 py-0.5 ${!poorOnly ? "bg-surface-2 font-semibold" : "text-muted hover:text-fg"}`}>Tất cả</Link>
+          <Link href={href({ rv: "poor" })} className={`rounded-full border border-line px-2.5 py-0.5 ${poorOnly ? "bg-surface-2 font-semibold" : "text-muted hover:text-fg"}`}>Chỉ lệnh kém</Link>
+          <span className="text-muted">Bấm vào một lệnh để xem vì sao.</span>
+        </div>
+        <div className="divide-y divide-line rounded-xl border border-line">
+          {trades.map((t) => <ReviewRow key={t.id} t={t} />)}
+          {!trades.length && <p className="px-3 py-3 text-center text-xs text-muted">Chưa có lệnh nào được chấm.</p>}
+        </div>
+        {pages > 1 && (
+          <div className="mt-2 flex items-center justify-end gap-2 text-xs">
+            {page > 1 && <Link href={href({ rv: poorOnly ? "poor" : "all", rp: page - 1 })} className="rounded border border-line px-2 py-0.5 hover:bg-surface-2">‹ Trước</Link>}
+            <span className="text-muted">Trang {page}/{pages}</span>
+            {page < pages && <Link href={href({ rv: poorOnly ? "poor" : "all", rp: page + 1 })} className="rounded border border-line px-2 py-0.5 hover:bg-surface-2">Sau ›</Link>}
+          </div>
+        )}
+      </SubFold>
+    </Fold>
+  );
+}
+
+function ReviewRow({ t }: { t: ReviewedTrade }) {
+  const v = t.review;
+  // Reasons matter for the trades that did not work; on a good trade they are only shown when opened.
+  const shown = v.verdict === "good" ? [] : v.reasons;
+  return (
+    <details className="group/row">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-2/60 [&::-webkit-details-marker]:hidden">
+        <span className={`w-20 shrink-0 rounded px-1.5 py-0.5 text-center text-xs font-semibold ${VERDICT_CLS[v.verdict]}`}>{VERDICTS[v.verdict]}</span>
+        <span className="w-28 font-semibold">{t.coin.replace(/^xyz:/, "")} <span className={`text-xs ${t.side > 0 ? "text-long" : "text-short"}`}>{t.side > 0 ? "Long" : "Short"}</span></span>
+        <span className={`w-16 text-right font-mono tabular-nums ${tone(v.r)}`}>{fR(v.r)}</span>
+        <span className="flex-1 truncate text-xs text-muted">{shown.length ? shown.map((c) => REASONS[c]).join(" · ") : v.verdict === "poor" ? "Không thấy dấu hiệu vào sai rõ ràng" : ""}</span>
+        <span className="text-xs text-muted">{new Date(t.closedAt).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+      </summary>
+      <div className="space-y-1 bg-surface-2/40 px-3 py-2 text-xs">
+        <div className="text-muted">
+          {OUTCOMES[t.outcome] ?? t.outcome} · lời cao nhất {fR(v.mfeR)} · bị kéo ngược sâu nhất {fR(-v.maeR)}
+          {v.mae1hR !== null && <> · giờ đầu {fR(-v.mae1hR)}</>}
+          {" · "}{v.toHalfRH !== null ? `lên +0.5R sau ${v.toHalfRH.toFixed(1)}h` : "chưa từng lên +0.5R"} · vào lúc {v.hourBucket}
+        </div>
+        {v.reasons.length ? <ul className="list-disc pl-5">{v.reasons.map((c) => <li key={c}><b>{REASONS[c]}</b>{v.detail[c] ? `: ${v.detail[c]}` : ""}</li>)}</ul>
+          : <div>Không dính lý do nào.</div>}
+        {v.unknown.length > 0 && <div className="text-muted">Không đủ dữ liệu để xét: {v.unknown.map((c) => REASONS[c]).join(", ")}.</div>}
+      </div>
+    </details>
+  );
+}
+
+type Props = { report: DailyReport | null; days: string[]; preview: boolean;
+  reviews: { analysis: ReviewAnalysis; trades: ReviewedTrade[]; total: number; page: number; pages: number } | null; poorOnly: boolean; listOpen: boolean };
 
 function Box({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="rounded-xl border border-line p-3"><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{label}</div>{children}</div>;
 }
 
-export function ReportView({ report, days, preview }: { report: DailyReport | null; days: string[]; preview: boolean }) {
+export function ReportView({ report, days, preview, reviews, poorOnly, listOpen }: Props) {
   if (!report) return <p className="text-sm text-muted">Chưa có dữ liệu.</p>;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">Báo cáo Alerts hằng ngày</h1>
         <p className="mt-1 text-sm text-muted">
@@ -95,15 +204,14 @@ export function ReportView({ report, days, preview }: { report: DailyReport | nu
           </div>
         )}
       </div>
-      <section className="card p-5">
-        <h2 className="mb-2 font-semibold">Rút kinh nghiệm</h2>
+      <Fold title="Rút kinh nghiệm" summary={`${report.notes.length} ghi chú`}>
         <ul className="list-disc space-y-1 pl-5 text-sm">{report.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
-      </section>
+      </Fold>
+      {reviews && <Reviews data={reviews} poorOnly={poorOnly} listOpen={listOpen} />}
       {report.markets.map((m) => <Market key={m.market} m={m} />)}
       {report.exits.length > 0 && (
-        <section className="card overflow-x-auto p-5">
-          <h2 className="mb-2 font-semibold">So sánh cách thoát lệnh (trên cùng các lệnh đã đóng)</h2>
-          <table className="w-full text-sm">
+        <Fold title="So sánh cách thoát lệnh" summary={`${report.exits.length} cách thoát chạy ẩn`}>
+          <div className="overflow-x-auto"><table className="w-full text-sm">
             <thead><tr><Th left>Thị trường</Th><Th left>Cách thoát (chạy ẩn)</Th><Th>Lệnh</Th><Th>Winrate</Th><Th>TB / lệnh</Th><Th>Cách đang dùng</Th></tr></thead>
             <tbody>{report.exits.map((e) => (
               <tr key={e.market + e.exit} className="border-t border-line">
@@ -111,8 +219,8 @@ export function ReportView({ report, days, preview }: { report: DailyReport | nu
                 <Td>{e.n}</Td><Td>{pct(e.win)}</Td><Td><span className={tone(e.avgR)}>{fR(e.avgR)}</span></Td>
                 <Td muted>{pct(e.liveWin)} · {fR(e.liveAvgR)}</Td>
               </tr>))}</tbody>
-          </table>
-        </section>
+          </table></div>
+        </Fold>
       )}
     </div>
   );

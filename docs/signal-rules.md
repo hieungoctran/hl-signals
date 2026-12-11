@@ -212,10 +212,25 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 ---
 
+## Đánh giá từng lệnh vào (worker/entry-review.ts)
+
+- Worker chấm mỗi lệnh Alerts đã đóng một lần (cột `setups.review`), sớm nhất 4 giờ sau khi vào để thấy phản ứng của trader. Lệnh cũ được chấm lại khi tính năng chạy lần đầu.
+- **Kết luận:** Kém khi đóng ở R ≤ 0; Tạm được khi lời nhưng từng bị kéo ngược ≥ 0.7R, hoặc từng lời ≥ 1R mà đóng dưới 40% mức đó; còn lại là Hiệu quả.
+- **Lý do vào chưa hợp lý** (một lệnh có thể có nhiều lý do; thiếu dữ liệu thì ghi "không đủ dữ liệu"):
+  - Đuổi giá: mã đã chạy theo chiều lệnh hơn 0.75 × biến động ngày trong 4h trước khi vào.
+  - Vào sát đỉnh/đáy 24h: Long ở ≥ 85% biên độ 24h, Short ở ≤ 15%.
+  - Ngược BTC: BTC 24h đi ngược chiều lệnh hơn 0.5% (không xét BTC và stocks).
+  - Đồng thuận mỏng: ≤ 2 trader vừa mở, hoặc đồng thuận dưới 60%.
+  - Biến động cao: biến động ngày thuộc 25% cao nhất của các lệnh cùng thị trường.
+  - Đám đông bỏ chạy: trong 4h sau khi vào, ≥ 2 trader được theo dõi cắt lệnh cùng chiều và tổng khối lượng cắt lớn hơn 2 lần khối lượng thêm. Xét mọi trader được theo dõi ở mã đó, vì lệnh không lưu danh sách trader dẫn tín hiệu.
+  - Bị kéo ngược ngay: lỗ ≥ 0.7R trong giờ đầu.
+- **Nên tránh:** với mỗi lý do (và khung giờ vào), so lệnh có với lệnh không có. Chỉ đánh dấu khi có ≥ 10 lệnh và R trung bình kém hơn ít nhất 0.1R ở cả tổng lẫn hai nửa dữ liệu. Chỉ là gợi ý; quy tắc chỉ đổi khi chủ sản phẩm duyệt.
+
 ## Nhật ký thay đổi
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-11 | **Đánh giá từng lệnh vào** (trang Report): mỗi lệnh đóng được chấm Hiệu quả / Tạm được / Kém kèm lý do vào chưa hợp lý; lý do kém nhất quán được đánh dấu Nên tránh. Trang Report thu gọn, bấm để mở | Theo yêu cầu của chủ sản phẩm: rút kinh nghiệm để tránh các kiểu vào lệnh xấu |
 | 2026-12-10 | Crypto: tối đa 8 lệnh cùng chiều (thay vì 5) | Chủ sản phẩm quyết định |
 | 2026-12-10 | Tạm tắt bước chờ giá rẻ hơn trader; crypto vào lệnh ngay khi đủ điều kiện | Chủ sản phẩm muốn xem xét thêm |
 | 2026-12-10 | **Crypto chờ giá rẻ hơn trader**: giá chờ = giá vào của nhóm trader vừa mở lùi 0.25 vol, chờ tối đa 12h, bỏ nếu họ đã lời 0.5 vol | Theo quyết định của chủ sản phẩm; backtest lời/lệnh +4.9% → +6.5% nhưng chỉ khớp khoảng một nửa tín hiệu, mẫu nhỏ |

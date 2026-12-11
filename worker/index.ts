@@ -8,6 +8,7 @@ import { ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-r
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
 import { ensureReportTable, runDailyReport } from "./daily-report.ts";
+import { ensureReviewColumn, reviewTrades } from "./entry-review.ts";
 import { ensureScoreTables, nextToScore, rerank, scoreOf, scoreTrader, updateStarWatch } from "./trader-score.ts";
 import { HORIZONS, LIVE_PARAMS, marketOf, signedReturn, step, type Agg, type Open } from "./signals.ts";
 
@@ -55,6 +56,7 @@ ensureTrustTables(db);
 ensureFreshColumns(db);
 ensureExitShadow(db);
 ensureReportTable(db);
+ensureReviewColumn(db);
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
 const SCORE_PER_ROUND = Number(process.env.HL_SCORE_PER_ROUND ?? 1);
@@ -711,6 +713,7 @@ async function main() {
     const tracked0 = (db.prepare("SELECT COUNT(*) n FROM traders WHERE active=1").get() as { n: number }).n;
     if (lastLb && (pickDue || !tracked0)) selectTraders(true);
     try { if (runDailyReport(db)) log("daily report written"); } catch (e) { log("daily report failed:", (e as Error).message); }
+    try { const n = reviewTrades(db); if (n) log(`entry review: ${n} trades`); } catch (e) { log("entry review failed:", (e as Error).message); }
 
     const started = Date.now();
     try { await refreshPrices(); } catch (e) { log("prices failed:", (e as Error).message); }

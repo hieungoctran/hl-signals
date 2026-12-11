@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { currentUser, isAdmin } from "@/lib/auth";
-import { getDailyReport } from "@/lib/queries";
+import { getDailyReport, getEntryReviews } from "@/lib/queries";
 import { ReportView } from "./report-view";
 
 /** Daily review of the Alerts trades: admins only. */
-export default async function Page({ searchParams }: { searchParams: Promise<{ day?: string }> }) {
+export default async function Page({ searchParams }: { searchParams: Promise<{ day?: string; rv?: string; rp?: string }> }) {
   await connection();
   if (!isAdmin(await currentUser())) notFound();
-  const { day } = await searchParams;
-  return <ReportView {...getDailyReport(day)} />;
+  const { day, rv, rp } = await searchParams;
+  const poorOnly = rv === "poor";
+  return <ReportView {...getDailyReport(day)} reviews={getEntryReviews(poorOnly, Number(rp) || 1)} poorOnly={poorOnly}
+    listOpen={rv !== undefined || rp !== undefined} />;
 }
