@@ -26,6 +26,8 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
   hit_stop: { label: "STOPPED OUT", cls: "text-short" },
   expired: { label: "EXPIRED", cls: "text-muted" },
   closed_early: { label: "CLOSED", cls: "text-muted" },
+  trader_exit: { label: "TRADER EXIT", cls: "text-muted" },
+  manual_close: { label: "CLOSED BY ADMIN", cls: "text-muted" },
 };
 
 /** How often the board reloads; the worker manages Alerts trades every 10s. */
@@ -112,7 +114,8 @@ export function AlertsView() {
         <BoardSection label="Entry signals" n={open.length + lockedOpen}
           hint={lockedOpen > 0 ? `showing the ${open.length} best-performing` : undefined}
           after={open.length > 0 || lockedOpen > 0
-            ? <>{open.length > 0 && <TotalRow rows={open} shown={lockedOpen > 0} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
+            ? <>{open.length > 0 && <TotalRow rows={open} shown={lockedOpen > 0} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}
+              {data.gate?.admin && open.length > 0 && <CloseBasketRow n={open.length} />}</> : null}>
           {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
           {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
         </BoardSection>
@@ -185,6 +188,25 @@ function LockedRow({ n, what }: { n: number; what?: string }) {
           <span className="font-semibold">🔒 {what ? `${n} more ${what}` : `${n} more entry signal${n === 1 ? "" : "s"}`}</span>
           <UpgradeButton className="mt-1" />
         </div>
+      </td>
+    </tr>
+  );
+}
+
+/** Admin only, under the open entries: close all of them at market now, profit or loss (the worker does it in a few seconds). */
+function CloseBasketRow({ n }: { n: number }) {
+  const [state, setState] = useState<"idle" | "sent" | "error">("idle");
+  const close = async () => {
+    if (!confirm(`Close all ${n} open trades at market now, profit or loss? This can't be undone.`)) return;
+    const r = await fetch("/api/admin/basket", { method: "POST" });
+    setState(r.ok ? "sent" : "error");
+  };
+  return (
+    <tr className="border-t border-line">
+      <td colSpan={BOARD_COLS} className="px-3 py-2.5 text-right">
+        {state === "sent" ? <span className="text-xs text-muted">Closing all trades… the board updates in a few seconds.</span>
+          : <button onClick={close} className="btn btn-ghost btn-sm" title="Admin: close every open trade at market now">
+              {state === "error" ? "Failed, try again" : "Close basket now (admin)"}</button>}
       </td>
     </tr>
   );
@@ -274,7 +296,10 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
   const watchOnly = kind === "watch" && !!r.ctx?.includes('"watchOnly":true');
   let status: React.ReactNode;
   if (kind === "open") {
-    status = <span className={`font-extrabold ${sideCls}`}>{long ? "▲" : "▼"} {sideText}</span>;
+    status = <>
+      <span className={`font-extrabold ${sideCls}`}>{long ? "▲" : "▼"} {sideText}</span>
+      {r.ctx?.includes('"trust":') && <span className="block text-[11px] font-bold whitespace-nowrap text-violet-fg" title="Entered because a wallet the admin trusts opened it; closes when that wallet closes">🛡 ADMIN TRUST</span>}
+    </>;
   } else if (kind === "watch") {
     // A crypto signal waiting to buy cheaper than the traders: its side, and how far the price still has to go.
     const toGo = r.entry_lo && px ? r.side * (px / r.entry_lo - 1) : null;

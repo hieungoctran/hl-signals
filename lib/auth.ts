@@ -55,6 +55,20 @@ function usersDb(): DatabaseSync {
       PRIMARY KEY (day, user_id)
     );
     -- Tier changes made by an admin on the Admin page: who, when, from what to what.
+    -- Wallets an admin marked "Admin trust": the worker enters every new position they open (worker/admin-trust.ts reads this).
+    CREATE TABLE IF NOT EXISTS admin_trust (
+      address TEXT PRIMARY KEY,   -- lowercase 0x address
+      note    TEXT,
+      by_user TEXT NOT NULL,
+      at      INTEGER NOT NULL
+    );
+    -- Requests from an admin for the worker (it runs them in order and remembers the last id in hl.db meta).
+    CREATE TABLE IF NOT EXISTS admin_actions (
+      id      INTEGER PRIMARY KEY AUTOINCREMENT,
+      action  TEXT NOT NULL,      -- close_basket: close every open Alerts trade at market
+      by_user TEXT NOT NULL,
+      at      INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS tier_changes (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id    INTEGER NOT NULL,
@@ -219,6 +233,29 @@ export async function endSession() {
 }
 
 /** Admins are listed in ADMIN_USERS (comma-separated usernames or emails, case-insensitive). */
+/** Admin trust wallets, newest first. */
+export type TrustRow = { address: string; note: string | null; by_user: string; at: number };
+export function listTrust(): TrustRow[] {
+  return usersDb().prepare("SELECT address, note, by_user, at FROM admin_trust ORDER BY at DESC").all() as TrustRow[];
+}
+export function isTrusted(address: string): boolean {
+  return !!usersDb().prepare("SELECT 1 FROM admin_trust WHERE address = ?").get(address.toLowerCase());
+}
+/** Mark (on) or unmark a wallet. The address must look like a Hyperliquid wallet (0x + 40 hex). */
+export function setTrust(address: string, on: boolean, by: string, note?: string | null): boolean {
+  const a = address.trim().toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(a)) return false;
+  if (on) usersDb().prepare(`INSERT INTO admin_trust(address, note, by_user, at) VALUES(?,?,?,?)
+    ON CONFLICT(address) DO UPDATE SET note = excluded.note`).run(a, note?.trim() || null, by, Date.now());
+  else usersDb().prepare("DELETE FROM admin_trust WHERE address = ?").run(a);
+  return true;
+}
+
+/** Ask the worker to close every open Alerts trade at market (it picks this up within a few seconds). */
+export function requestBasketClose(by: string): number {
+  return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES('close_basket', ?, ?)").run(by, Date.now()).lastInsertRowid);
+}
+
 export function isAdmin(u: Pick<User, "username" | "email"> | null): boolean {
   if (!u) return false;
   const list = (process.env.ADMIN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);

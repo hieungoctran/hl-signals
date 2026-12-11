@@ -5,6 +5,7 @@ import { EventFeed } from "@/components/events";
 import { PositionsTable } from "@/components/positions-table";
 import { Notice, Stat } from "@/components/ui";
 import type { EventRow, PositionRow, Status, TraderRow } from "@/lib/queries";
+import { TrustToggle } from "@/app/app/admin/admin-trust";
 import { ago, pct, signedUsd, traderName, usd } from "@/lib/format";
 
 type TraderData = { status: Status; trader: TraderRow; positions: PositionRow[]; events: EventRow[] };
@@ -34,6 +35,7 @@ export function TraderView() {
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs text-muted">
+          <TrustToggle address={t.address} />
           <LiveDot at={Math.max(t.last_polled ?? 0, t.last_polled_xyz ?? 0) || null} now={now} />
           polled {ago(Math.max(t.last_polled ?? 0, t.last_polled_xyz ?? 0) || null, now)}
         </div>

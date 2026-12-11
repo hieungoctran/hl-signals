@@ -1,0 +1,72 @@
+// Admin trust wallets (not the trader trust score in trust.ts): marked by an admin on the web (users.db, table admin_trust). The worker keeps them polled
+// (traders.active = 2 when they are not followed anyway, so they never count in Signals or the consensus rules)
+// and fresh-rules.ts enters every new position they open. The list is copied to meta.admin_trust for the rules.
+import { DatabaseSync } from "node:sqlite";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+
+const USERS_DB = resolve(process.env.HL_USERS_DB_PATH ?? "data/users.db");
+/** traders.active value for a wallet followed only because an admin trusts it. */
+export const TRUST_ONLY = 2;
+
+/** The marked wallets (lowercase), or null when users.db can't be read (the last known list is kept then). */
+export function readTrusted(): string[] | null {
+  if (!existsSync(USERS_DB)) return [];
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB, { readOnly: true });
+    udb.exec("PRAGMA busy_timeout = 2000");
+    if (!udb.prepare("SELECT 1 FROM sqlite_master WHERE name = 'admin_trust'").get()) return [];
+    return (udb.prepare("SELECT address FROM admin_trust").all() as { address: string }[]).map((r) => r.address.toLowerCase());
+  } catch {
+    return null;
+  } finally {
+    udb?.close();
+  }
+}
+
+/** Keep the trusted wallets polled and the rest of the trust-only rows switched off. Returns the list in force. */
+export function syncTrusted(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()): string[] {
+  const list = readTrusted();
+  if (list === null) return JSON.parse((db.prepare("SELECT value FROM meta WHERE key = 'admin_trust'").get() as { value: string } | undefined)?.value ?? "[]");
+  const want = new Set(list);
+  tx(() => {
+    for (const { address } of db.prepare("SELECT address FROM traders WHERE active = ?").all(TRUST_ONLY) as { address: string }[]) {
+      if (want.has(address)) continue;
+      db.prepare("UPDATE traders SET active = 0, last_polled = NULL, last_polled_xyz = NULL WHERE address = ?").run(address);
+      db.prepare("DELETE FROM positions WHERE address = ?").run(address);
+    }
+    for (const a of want) {
+      const t = db.prepare("SELECT active FROM traders WHERE address = ?").get(a) as { active: number } | undefined;
+      // A wallet followed anyway (active = 1) stays as it is; otherwise it is polled from scratch (first read learns the book).
+      if (!t) db.prepare(`INSERT INTO traders(address, score, source, active, updated_at) VALUES(?, 0, 'admin', ?, ?)`).run(a, TRUST_ONLY, now);
+      else if (t.active === 0) db.prepare("UPDATE traders SET active = ?, last_polled = NULL, last_polled_xyz = NULL WHERE address = ?").run(TRUST_ONLY, a);
+    }
+    db.prepare("INSERT INTO meta(key, value) VALUES('admin_trust', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(list));
+  });
+  return list;
+}
+
+/**
+ * Admin requests made on the web since the last one handled (users.db admin_actions; the last id is kept in
+ * meta.admin_action_id). Requests older than 10 minutes are skipped, so a worker that was down doesn't act on them late.
+ */
+export function takeAdminActions(db: DatabaseSync, now = Date.now()): { id: number; action: string; by_user: string }[] {
+  if (!existsSync(USERS_DB)) return [];
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB, { readOnly: true });
+    udb.exec("PRAGMA busy_timeout = 2000");
+    if (!udb.prepare("SELECT 1 FROM sqlite_master WHERE name = 'admin_actions'").get()) return [];
+    const last = Number((db.prepare("SELECT value FROM meta WHERE key = 'admin_action_id'").get() as { value: string } | undefined)?.value ?? 0);
+    const rows = udb.prepare("SELECT id, action, by_user, at FROM admin_actions WHERE id > ? ORDER BY id").all(last) as
+      { id: number; action: string; by_user: string; at: number }[];
+    if (!rows.length) return [];
+    db.prepare("INSERT INTO meta(key, value) VALUES('admin_action_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(rows.at(-1)!.id));
+    return rows.filter((r) => now - r.at <= 10 * 60_000);
+  } catch {
+    return [];
+  } finally {
+    udb?.close();
+  }
+}

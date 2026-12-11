@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useMe } from "@/components/account";
 
-export type Gate = { tier: "anon" | "trial" | "free" | "premium"; full: boolean; locked: Record<string, number> };
+export type Gate = { tier: "anon" | "trial" | "free" | "premium"; full: boolean; locked: Record<string, number>; admin?: boolean };
 
 function Lock({ className = "size-4" }: { className?: string }) {
   return (

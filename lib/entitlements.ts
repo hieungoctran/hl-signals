@@ -57,4 +57,4 @@ export async function viewer() {
 }
 
 /** Sent with gated API responses so the page can say what's hidden. */
-export type Gate = { tier: Tier; full: boolean; locked: Record<string, number> };
+export type Gate = { tier: Tier; full: boolean; locked: Record<string, number>; admin?: boolean };

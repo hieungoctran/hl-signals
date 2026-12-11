@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { isAdmin } from "@/lib/auth";
 import { FREE_LIMITS, viewer, type Gate } from "@/lib/entitlements";
 import { getSetups } from "@/lib/queries";
 
@@ -8,10 +9,10 @@ import { getSetups } from "@/lib/queries";
  */
 export async function GET() {
   await connection();
-  const { tier, full } = await viewer();
+  const { user, tier, full } = await viewer();
   const data = getSetups();
   if (!data) return Response.json({ error: "not ready" }, { status: 503 });
-  if (full) return Response.json({ ...data, gate: { tier, full, locked: {} } satisfies Gate });
+  if (full) return Response.json({ ...data, gate: { tier, full, locked: {}, admin: isAdmin(user) } satisfies Gate });
 
   // Profit now, for a row with a price to measure from (null when there is none).
   const gain = (side: number, from: number | null | undefined, px: number | null | undefined) => (from && px ? side * (px / from - 1) : null);

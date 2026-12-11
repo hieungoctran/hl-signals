@@ -37,13 +37,18 @@ export type FreshRule = {
   dip?: { k: number; waitH: number; cancelK: number };
   /** Traders underwater: instead of fresh agreement, at least n counted traders on our side are each down pct or more
    * from their own entry (price moved against them). minFresh/minFreshBias are not used then. */
-  underwater?: { n: number; pct: number; minScore: number }; // minScore: only traders whose shown score (fill score, 0–1) is at least this count
+  underwater?: { n: number; pct: number; minScore: number };
+  /** More than this share of the counted traders (by head count) must hold our side. */
+  crowdShare?: number; // minScore: only traders whose shown score (fill score, 0–1) is at least this count
   /** A group just went in: at least n traders opened or flipped here within h hours (per person), at least share of
    * those recent entrants on one side, and their median profit from their own entry at most tolVol × daily vol.
    * Replaces the counts above (minTraders, minBias, fresh*). */
   recent?: { h: number; n: number; share: number; tolVol: number };
   /** Retired: no new signals or watch rows; its open trades still run to their exits. */
   off?: boolean;
+  /** Admin trust: no consensus check; every new position an admin-trusted wallet opens or flips is entered
+   * (meta.admin_trust, see worker/admin-trust.ts), and the trade closes when that wallet closes or flips. */
+  trust?: boolean;
   /** Only these sides are entered (1 long, -1 short). A signal on another side is only shown in Watching Pro Trade. */
   sides?: number[];
   tpK: number; slK: number;
@@ -70,13 +75,20 @@ export const FRESH_RULES: FreshRule[] = [
   // break-even or losing (median at most +0.1 vol). Short only; ladder exit; no cap on open trades.
   { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     recent: { h: 2, n: 6, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
+  // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R / -1R.
+  { id: "fresh:crypto:trust", trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
+    maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
+  { id: "fresh:stocks:trust", trust: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
+    maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
-  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ traders rated 95+ on one side, each down 3% or more
-  // from their own entry, whichever side the majority is on (stocks trade in a range). Same exits as the stocks rule;
-  // one trade per coin across rules.
-  { id: "fresh:stocks:dip", market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+  // Stocks (Dec 11, 2026): a trader with a shown score of 95+ is down 5% or more from their entry, and more than half
+  // of the followed traders holding the stock (by head count) are on that side too. +0.5R / -1R.
+  { id: "fresh:stocks:top5", market: "stocks", topOnly: false, minTraders: 1, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+    underwater: { n: 1, pct: 0.05, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
+  // Retired Dec 11, 2026 (replaced by top5): 3+ traders rated 95+ each down 3%+, any side. Open trades run to their exits.
+  { id: "fresh:stocks:dip", off: true, market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 3, pct: 0.03, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Counted traders (holding the stock, and the consensus among them) must have a shown score of 95+ (Dec 11, 2026).
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minFill: 0.95, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
@@ -166,6 +178,17 @@ export function dailyVol(pts: { ts: number; px: number }[], now: number): number
 
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0);
 
+/** Admin "close the basket now": every open Alerts trade closed at the current price, profit or loss. Returns how many. */
+export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()): number {
+  const ids = FRESH_RULES.map((r) => r.id);
+  const rows = db.prepare(`SELECT s.id, s.side, s.entry, p.mark_px px FROM setups s JOIN prices p ON p.coin = s.coin
+    WHERE s.state = 'entry' AND p.mark_px > 0 AND s.params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
+    { id: number; side: number; entry: number; px: number }[];
+  const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome='manual_close', ret=? WHERE id=?");
+  tx(() => { for (const r of rows) close.run(now, r.px, r.side * (r.px / r.entry - 1), r.id); });
+  return rows.length;
+}
+
 /** One round: close trades that reached TP/SL/timeout, then open new ones. Returns opened/closed counts. */
 export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()) {
   const prices = new Map((db.prepare("SELECT coin, mark_px FROM prices WHERE mark_px > 0").all() as
@@ -185,16 +208,16 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
 
   const ids = [...FRESH_RULES.map((r) => r.id), STAR_RULE.id];
   const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl,
-      COALESCE(stop0, stop) sl0, hi, lo FROM setups
+      COALESCE(stop0, stop) sl0, hi, lo, ctx FROM setups
     WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number;
-      sl0: number; hi: number | null; lo: number | null }[];
+      sl0: number; hi: number | null; lo: number | null; ctx: string | null }[];
   // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest);
   // a trade closed by the basket take-profit does not block its coin: it may be entered again as soon as the rule fires.
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
   // A coin waiting for its dip is taken too, and a dropped wait (no dip, or the traders already in profit) blocks it 12h.
   for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE params_id IN (${ids.map(() => "?").join(",")})
-      AND ((entry_at >= ? AND (outcome IS NULL OR outcome != 'basket_tp')) OR (state = 'watching' AND COALESCE(ctx, '') NOT LIKE '%${WATCH_ONLY}%')
+      AND ((entry_at >= ? AND (outcome IS NULL OR outcome NOT IN ('basket_tp', 'manual_close'))) OR (state = 'watching' AND COALESCE(ctx, '') NOT LIKE '%${WATCH_ONLY}%')
         OR (state = 'dropped' AND outcome NOT IN ('dip_off', 'watch_end') AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
@@ -220,6 +243,16 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const watchLevels = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry, stop, target, rr, stop0, crowd, adders, ctx)
     VALUES(?,?,?,'watching',?,?,?,?,?,?,?,?,?)`);
   const trail = db.prepare(`UPDATE setups SET stop=?, target=?, hi=?, lo=?, rr=${LADDER.start}, stop0=COALESCE(stop0, ?) WHERE id=?`);
+  // Admin trust wallets and what they hold now (followed or trust-only), for their entries and exits.
+  const trusted: string[] = JSON.parse((db.prepare("SELECT value FROM meta WHERE key = 'admin_trust'").get() as { value: string } | undefined)?.value ?? "[]");
+  const trustPos = new Map((trusted.length ? db.prepare(`SELECT address, coin, szi FROM positions WHERE szi != 0
+    AND address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; coin: string; szi: number }[] : [])
+    .map((p) => [`${p.address}|${p.coin}`, p.szi]));
+  // When each trusted wallet's book was last read (crypto, stocks): a close only counts from a read after the entry.
+  const trustRead = new Map((trusted.length ? db.prepare(`SELECT address, last_polled, last_polled_xyz FROM traders
+    WHERE address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; last_polled: number | null; last_polled_xyz: number | null }[] : [])
+    .map((t) => [t.address, t]));
+  const trustOf = (ctx: string | null) => { try { return ctx ? (JSON.parse(ctx).trust as string | undefined) ?? null : null; } catch { return null; } };
   let opened = 0, closed = 0, basketLog: string | null = null;
 
   tx(() => {
@@ -230,7 +263,13 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!rule || !px) continue;
       const s = r.side;
       let outcome: string | null = null, exit = px;
-      if (s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
+      // Admin trust: close when the wallet no longer holds this side (closed or flipped), seen in a read after the entry.
+      // A wallet no longer trusted, or not read since, leaves the trade to its own exits.
+      const wallet = "trust" in rule && rule.trust ? trustOf(r.ctx) : null;
+      const read = wallet ? trustRead.get(wallet) : undefined;
+      const readAt = read ? (r.coin.includes(":") ? read.last_polled_xyz : read.last_polled) : null;
+      if (wallet && readAt && readAt > r.opened_at && sgn(trustPos.get(`${wallet}|${r.coin}`) ?? 0) !== s) outcome = "trader_exit";
+      else if (s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
       else if (rule.exit === "target" && s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
       else if (rule.maxH > 0 && now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
       else if (rule.exit === "ladder") {
@@ -299,7 +338,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const key = `${rule.id}|${coin}`;
         // A rule with a side filter is checked even while the coin is taken, so its watch-only row stays current.
         if (openKey.has(key) && !rule.sides) continue;
-        if (rule.off) continue; // retired: its open trades still run to their exits above
+        if (rule.off || rule.trust) continue; // retired, or admin trust (entered below)
         let counted: typeof list, bias: number, side: number, fresh = 0;
         let vol: number | null | undefined;
         if (rule.recent) {
@@ -324,8 +363,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         bias = wt ? w / wt : 0;
         if (Math.abs(bias) < rule.minBias) continue;
         side = sgn(bias);
-        if (rule.underwater) {
-          // The side is where the traders are losing, majority or not: the side with more of them down pct or more.
+        if (rule.underwater && !rule.minBias) {
+          // No crowd condition: the side is where the traders are losing, the side with more of them down pct or more.
           const { pct, minScore } = rule.underwater;
           const downOn = (sd: number) => counted.filter((q) => (q.fill ?? 0) >= minScore && sgn(q.szi) === sd && q.entry_px && sd * (px / q.entry_px - 1) <= -pct).length;
           side = downOn(1) >= downOn(-1) ? 1 : -1;
@@ -341,6 +380,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           const down = counted.filter((q) => (q.fill ?? 0) >= minScore && sgn(q.szi) === side && q.entry_px && side * (px / q.entry_px - 1) <= -pct).length;
           if (down < n) continue;
           fresh = down; // stored as "adders": the traders underwater
+          if (rule.crowdShare !== undefined && counted.filter((q) => sgn(q.szi) === side).length <= rule.crowdShare * counted.length) continue;
         } else if (fresh < rule.minFresh || !fwt || sgn(fw) !== side || Math.abs(fw / fwt) < rule.minFreshBias) continue;
         }
         if (vol === undefined) vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
@@ -384,6 +424,26 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       }
     }
     for (const [key, id] of watchOnly) if (id && !stillWatched.has(key)) drop.run(now, "watch_end", id);
+
+    // Admin trust: a trusted wallet opened or flipped a position in the last 15 minutes and still holds it.
+    if (trusted.length) {
+      const used = db.prepare("SELECT 1 FROM setups WHERE params_id = ? AND ctx LIKE ? LIMIT 1");
+      const holds = db.prepare("SELECT 1 FROM setups WHERE params_id = ? AND coin = ? AND state = 'entry' LIMIT 1");
+      for (const e of db.prepare(`SELECT id, address, coin, new_szi FROM position_events WHERE kind IN ('open', 'flip') AND ts >= ?
+          AND address IN (${trusted.map(() => "?").join(",")}) ORDER BY ts`).all(now - 15 * 60_000, ...trusted) as
+          { id: number; address: string; coin: string; new_szi: number }[]) {
+        const rule = FRESH_RULES.find((x) => x.trust && x.market === marketOf(e.coin));
+        const px = prices.get(e.coin), side = sgn(e.new_szi);
+        if (!rule || !px || !side || sgn(trustPos.get(`${e.address}|${e.coin}`) ?? 0) !== side) continue;
+        if (used.get(rule.id, `{"ev":${e.id},%`) || holds.get(rule.id, e.coin) || coinTaken.get(e.coin, rule.id, ...shownIds)) continue;
+        const vol = dailyVol(histStmt.all(e.coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
+        if (!vol) continue;
+        const lv = levels(rule, side, px, vol);
+        const ctx = JSON.stringify({ ev: e.id, trust: e.address, ...entryContext(db, e.coin, now, vol, [{ score: 1, trust: null }], side, 1) });
+        insert.run(rule.id, e.coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, 1, 1, px, px, lv.stop, ctx);
+        opened++;
+      }
+    }
 
     // Star shadow: star_watch rows written in the last few minutes (one worker round is ~1 minute).
     const stars = db.prepare(`SELECT coin, side, COUNT(DISTINCT address) n FROM star_watch WHERE at >= ? GROUP BY coin, side`)

@@ -12,7 +12,7 @@ export function group(rows: SetupRow[], key: (r: SetupRow) => string) {
   return [...out.values()];
 }
 export const minute = (t: number | null) => Math.floor((t ?? 0) / 60_000);
-export const setting = (id: string) => id === "fresh:stocks:dip" ? "Traders underwater · stocks" : id === "fresh:crypto:v2" ? "Recent entrants · crypto" : id.startsWith("fresh:") ? `Fresh agreement · ${id.split(":")[1]}` : id.replace(/^setup:/, "").replace(/:d[\d.]+/, "").replace(/:r(\d+)/, " · $1h");
+export const setting = (id: string) => id.endsWith(":trust") ? `Admin trust · ${id.split(":")[1]}` : id === "fresh:stocks:top5" ? "Top trader down 5% · stocks" : id === "fresh:stocks:dip" ? "Traders underwater · stocks" : id === "fresh:crypto:v2" ? "Recent entrants · crypto" : id.startsWith("fresh:") ? `Fresh agreement · ${id.split(":")[1]}` : id.replace(/^setup:/, "").replace(/:d[\d.]+/, "").replace(/:r(\d+)/, " · $1h");
 export const sideOf = (r: SetupRow) => (r.side > 0 ? "long" : "short") as "long" | "short";
 export const OUTCOME: Record<string, { label: string; cls: string }> = {
   hit_target: { label: "Target hit", cls: "bg-long/10 text-long" },
@@ -21,4 +21,6 @@ export const OUTCOME: Record<string, { label: string; cls: string }> = {
   hit_stop: { label: "Stopped out", cls: "bg-short/10 text-short" },
   expired: { label: "Expired", cls: "bg-surface-2 text-muted" },
   closed_early: { label: "Closed", cls: "bg-surface-2 text-muted" },
+  trader_exit: { label: "Trader exit", cls: "bg-surface-2 text-muted" },
+  manual_close: { label: "Closed by admin", cls: "bg-surface-2 text-muted" },
 };

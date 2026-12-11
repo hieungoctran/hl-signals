@@ -4,7 +4,8 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { closeAllNow, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
 import { ensureReportTable, runDailyReport } from "./daily-report.ts";
@@ -290,7 +291,8 @@ function selectTraders(daily = false): number {
 /** Active traders, refreshed every cycle; the trade stream only reacts to these. */
 let tracked = new Map<string, string>(); // address -> source
 const refreshTracked = () => {
-  tracked = new Map((db.prepare("SELECT address, source FROM traders WHERE active=1").all() as { address: string; source: string }[])
+  // Trust-only wallets (active = 2) are polled and streamed too; they never count in Signals (those read active = 1).
+  tracked = new Map((db.prepare("SELECT address, source FROM traders WHERE active IN (1, 2)").all() as { address: string; source: string }[])
     .map((r) => [r.address, r.source]));
 };
 
@@ -306,6 +308,13 @@ const FAST_MS = 10_000;           // Alerts trades are managed this often, on pr
 /** Last traded price per coin from the trade stream, since the last fast round. */
 const streamPx = new Map<string, number>();
 
+/** Requests an admin made on the web (close the basket now), run before the rules manage the trades. */
+function runAdminActions() {
+  for (const a of takeAdminActions(db)) {
+    if (a.action === "close_basket") log(`admin ${a.by_user}: basket closed by hand, ${closeAllNow(db, tx)} trades`);
+  }
+}
+
 /** Between full rounds: move prices to the latest trade and manage the Alerts trades (no API requests). */
 function fastRound() {
   if (!streamPx.size) return;
@@ -314,6 +323,7 @@ function fastRound() {
   tx(() => { for (const [coin, px] of streamPx) stmt.run(px, now, coin); });
   streamPx.clear();
   try {
+    runAdminActions();
     const fr = updateFreshRules(db, tx);
     if (fr.basket) log(fr.basket);
     if (fr.opened || fr.closed) log(`fresh rules (fast): ${fr.opened} opened, ${fr.closed} closed`);
@@ -664,7 +674,7 @@ function planCycle(): Job[] {
     SELECT t.address, t.source, t.last_polled, t.last_polled_xyz,
       EXISTS(SELECT 1 FROM positions p WHERE p.address = t.address AND p.coin LIKE '${STOCK_DEX}:%') has_stocks,
       EXISTS(SELECT 1 FROM positions p WHERE p.address = t.address AND p.coin NOT LIKE '%:%') has_crypto
-    FROM traders t WHERE t.active = 1 ORDER BY t.rank IS NULL, t.rank`).all() as {
+    FROM traders t WHERE t.active IN (1, 2) ORDER BY t.rank IS NULL, t.rank`).all() as {
       address: string; source: string; last_polled: number | null; last_polled_xyz: number | null;
       has_stocks: number; has_crypto: number;
     }[];
@@ -717,6 +727,7 @@ async function main() {
 
     const started = Date.now();
     try { await refreshPrices(); } catch (e) { log("prices failed:", (e as Error).message); }
+    try { syncTrusted(db, tx); } catch (e) { log("admin trust sync failed:", (e as Error).message); }
     refreshTracked();
     if (!streamStarted && stockCoins.length && cryptoCoins.length) {
       watchTrades(() => [...cryptoCoins, ...stockCoins]);
@@ -765,6 +776,7 @@ async function main() {
     try {
       updateSetups(db, tx, log); // background only: not shown to users yet
       scoreSetups(db);
+      runAdminActions();
       const fr = updateFreshRules(db, tx); // the Alerts page
       const xs = updateExitShadow(db, tx); // ladder exits, compared in the background
       if (xs) log(`exit shadow: ${xs} closed`);

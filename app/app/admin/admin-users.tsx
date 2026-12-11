@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Notice, Td, Th } from "@/components/ui";
 import { AdminStats } from "./stats";
+import { AdminTrust } from "./admin-trust";
 
 type U = {
   id: number; username: string; email: string; created_at: number; trial_ends_at: number; premium_until: number | null;
@@ -49,6 +50,7 @@ export function AdminUsers() {
     <div className="space-y-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Admin</h1>
       <AdminStats />
+      <AdminTrust />
       <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
