@@ -1,7 +1,8 @@
 "use client";
 import { Children, useState } from "react";
 import { useLive } from "@/components/live";
-import { Notice, Panel } from "@/components/ui";
+import { Notice, Panel, Pills } from "@/components/ui";
+import { isStock } from "@/lib/markets";
 import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
@@ -39,6 +40,7 @@ export function AlertsView() {
   const coins = useAllCoins();
   const watch = useWatchlist();
   const [watchSort, setWatchSort] = useState<ProfitSort>("off");
+  const [entryMarket, setEntryMarket] = useState<"all" | "crypto" | "stocks">("all");
   if (error && !data) return <Notice>Can&apos;t load alerts: {error}</Notice>;
   if (!data) return <Notice>Loading…</Notice>;
 
@@ -53,6 +55,7 @@ export function AlertsView() {
     (r) => `${r.coin}|${r.side}|${minute(r.entry_at)}`).map((g) => g.row)
     // Winners first (biggest profit on top), then the losers; the latest close first among equal results.
     .sort((x, y) => (y.ret ?? -1e9) - (x.ret ?? -1e9) || (y.closed_at ?? 0) - (x.closed_at ?? 0));
+  const openShown = entryMarket === "all" ? open : open.filter((r) => (entryMarket === "stocks") === isStock(r.coin));
   const longs = open.filter((r) => r.side > 0).length;
   const full = data.gate?.full ?? true;
   const lockedOpen = data.gate?.locked.open ?? 0;
@@ -113,13 +116,16 @@ export function AlertsView() {
           </BoardSection>
         )}
         {/* Free sees a sample: the best-performing rows by profit now. Said in the title so nobody reads it as the whole record. */}
-        <BoardSection label="Entry signals" n={open.length + lockedOpen}
-          hint={lockedOpen > 0 ? `showing the ${open.length} best-performing` : undefined}
-          after={open.length > 0 || lockedOpen > 0
-            ? <>{open.length > 0 && <TotalRow rows={open} shown={lockedOpen > 0} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}
+        {/* All / Crypto / Stocks, like Signal history. The locked count (Free) spans both markets, so it shows under All only;
+            the admin's Close basket always closes every open trade. */}
+        <BoardSection key={entryMarket} label="Entry signals" n={openShown.length + (entryMarket === "all" ? lockedOpen : 0)}
+          hint={lockedOpen > 0 && entryMarket === "all" ? `showing the ${open.length} best-performing` : undefined}
+          right={<Pills value={entryMarket} onChange={setEntryMarket} options={[{ id: "all", label: "All" }, { id: "crypto", label: "Crypto" }, { id: "stocks", label: "Stocks" }]} />}
+          after={openShown.length > 0 || (lockedOpen > 0 && entryMarket === "all")
+            ? <>{openShown.length > 0 && <TotalRow rows={openShown} shown={lockedOpen > 0} />}{lockedOpen > 0 && entryMarket === "all" && <LockedRow n={lockedOpen} />}
               {data.gate?.admin && open.length > 0 && <CloseBasketRow n={open.length} />}</> : null}>
-          {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
-          {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
+          {openShown.length === 0 && !(lockedOpen && entryMarket === "all") && <EmptyRow text={entryMarket !== "all" ? `No ${entryMarket} entry right now.` : full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
+          {openShown.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
         </BoardSection>
         <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
           sort={{ dir: watchSort, onToggle: () => setWatchSort(nextSort) }}
@@ -149,8 +155,8 @@ const SECTION_ROWS = 10;
 /** A section of the board, as a card: title and count, then its rows SECTION_ROWS at a time, with pages below.
  * The table always fits the card (narrow screens drop columns, see ./board); `after` (totals, the Premium row)
  * sits under the rows on every page. */
-function BoardSection({ label, hint, n, children, after, sort }: {
-  label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode;
+function BoardSection({ label, hint, n, children, after, sort, right }: {
+  label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode; right?: React.ReactNode;
   sort?: { dir: ProfitSort; onToggle: () => void };
 }) {
   const [page, setPage] = useState(0);
@@ -158,7 +164,7 @@ function BoardSection({ label, hint, n, children, after, sort }: {
   const pages = Math.max(1, Math.ceil(rows.length / SECTION_ROWS));
   const pg = Math.min(page, pages - 1);
   return (
-    <Panel brand title={<>{label} <span className="font-normal text-white/80">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
+    <Panel brand right={right} title={<>{label} <span className="font-normal text-white/80">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
       {/* Wide screens: fixed columns that fit the card. Phones: columns size to their content, sideways scroll if needed. */}
       <div className="overflow-x-auto lg:overflow-visible">
         <table className="w-full table-auto text-sm lg:table-fixed">
