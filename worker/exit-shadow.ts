@@ -51,9 +51,8 @@ export function updateExitShadow(db: DatabaseSync, tx: (fn: () => void) => void,
       let ret: number | null = null, outcome: string | null = null;
       const stocks = x.params_id.includes(":stocks:");
       if (x.exit_id === "no_basket" && stocks) {
-        // Stocks' live exit: all out at +0.5R, stop −1R, 72h.
-        const o = r <= -1 ? { ret: -1, outcome: "hit_stop" } : r >= LIVE_TARGET_R ? { ret: LIVE_TARGET_R, outcome: "hit_target" }
-          : now - x.entry_at >= MAX_H * HOUR ? { ret: r, outcome: "expired" } : null;
+        // Stocks' live exit: all out at +0.5R, stop −1R, no time limit (72h until Dec 11, 2026).
+        const o = r <= -1 ? { ret: -1, outcome: "hit_stop" } : r >= LIVE_TARGET_R ? { ret: LIVE_TARGET_R, outcome: "hit_target" } : null;
         upd.run(Math.max(peak, r), stop, booked, size, o ? now : null, o?.ret ?? null, o?.outcome ?? null, x.setup_id, x.exit_id);
         if (o) closed++;
         continue;

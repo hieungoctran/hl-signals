@@ -314,6 +314,7 @@ export type SetupRow = {
   stop: number | null; target: number | null; rr: number | null; crowd_entry: number | null; crowd: number | null;
   underwater: number | null; adders: number | null; cutters: number | null; closed_at: number | null;
   exit_px: number | null; outcome: string | null; ret: number | null; ret_1h: number | null; ret_4h: number | null;
+  ctx?: string | null;
   ret_24h: number | null; hi: number | null; lo: number | null; mark_px: number | null; prev_day_px: number | null;
   /** First stop of a ladder trade (its stop moves up as profit is locked); R is measured from it. */
   stop0?: number | null;

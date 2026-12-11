@@ -31,6 +31,8 @@ export type FreshRule = {
   /** Buy cheaper than the crowd: don't enter at the signal; wait up to waitH for the price to be k × daily vol
    * worse than the fresh traders' average entry, and drop it if they are cancelK × vol in profit first. */
   dip?: { k: number; waitH: number; cancelK: number };
+  /** Only these sides are entered (1 long, -1 short). A signal on another side is only shown in Watching Pro Trade. */
+  sides?: number[];
   tpK: number; slK: number;
   maxH: number;          // 0 = no time limit
   /** target: all out at +tpK (R:R tpK/slK). ladder: no target; at +1R the stop locks +0.5R, then +0.5R per 0.5R. */
@@ -40,6 +42,10 @@ export type FreshRule = {
 /** The profit-lock ladder, in R (R = the first stop's distance). */
 export const LADDER = { start: 1, step: 0.5, gap: 0.5 };
 /** Stop (in R) the ladder allows after the best price reached peakR: −1 until +1R, then locks in 0.5R steps. */
+/** A Watching Pro Trade row for a side the rule does not enter (marked in its ctx JSON). */
+export const WATCH_ONLY = "\"watchOnly\":true";
+const isWatchOnly = (ctx: string | null) => !!ctx && ctx.includes(WATCH_ONLY);
+
 export const ladderStop = (peakR: number) =>
   peakR < LADDER.start ? -1 : LADDER.start + Math.floor((peakR - LADDER.start) / LADDER.step + 1e-9) * LADDER.step - LADDER.gap;
 
@@ -47,8 +53,9 @@ export const FRESH_RULES: FreshRule[] = [
   // Tightened Dec 10, 2026 (docs/signal-rules.md): crypto fresh window 24h → 12h and the fresh group nearly unanimous;
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
   // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
-  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
-  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 72, exit: "target" },
+  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
+    sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
+  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
 
 /**
@@ -160,7 +167,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
   // A coin waiting for its dip is taken too, and a dropped wait (no dip, or the traders already in profit) blocks it 12h.
   for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM setups WHERE params_id IN (${ids.map(() => "?").join(",")})
-      AND ((entry_at >= ? AND (outcome IS NULL OR outcome != 'basket_tp')) OR state = 'watching' OR (state = 'dropped' AND outcome != 'dip_off' AND closed_at >= ?))`)
+      AND ((entry_at >= ? AND (outcome IS NULL OR outcome != 'basket_tp')) OR (state = 'watching' AND COALESCE(ctx, '') NOT LIKE '%${WATCH_ONLY}%')
+        OR (state = 'dropped' AND outcome NOT IN ('dip_off', 'watch_end') AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
@@ -218,6 +226,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
     for (const w of db.prepare(`SELECT id, params_id, coin, side, watch_at, entry_lo, entry_hi, ctx FROM setups WHERE state = 'watching'
         AND params_id IN (${FRESH_RULES.map(() => "?").join(",")})`).all(...FRESH_RULES.map((x) => x.id)) as
         { id: number; params_id: string; coin: string; side: number; watch_at: number; entry_lo: number; entry_hi: number; ctx: string | null }[]) {
+      if (isWatchOnly(w.ctx)) continue; // handled with the signals below
       const rule = FRESH_RULES.find((x) => x.id === w.params_id);
       if (!rule?.dip) { drop.run(now, "dip_off", w.id); continue; } // waiting switched off: let the coin signal again
       const px = prices.get(w.coin);
@@ -237,12 +246,21 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       opened++;
     }
 
+    // Watch-only rows (a side the rule does not enter): kept while the signal holds, dropped when it stops.
+    const watchOnly = new Map<string, number>();
+    for (const w of db.prepare(`SELECT id, params_id, coin FROM setups WHERE state = 'watching' AND ctx LIKE '%${WATCH_ONLY}%'`).all() as
+        { id: number; params_id: string; coin: string }[]) watchOnly.set(`${w.params_id}|${w.coin}`, w.id);
+    const stillWatched = new Set<string>();
+
     for (const [coin, list] of byCoin) {
       const market = marketOf(coin);
       const px = prices.get(coin);
       if (!market || !px) continue;
       for (const rule of FRESH_RULES) {
-        if (rule.market !== market || openKey.has(`${rule.id}|${coin}`)) continue;
+        if (rule.market !== market) continue;
+        const key = `${rule.id}|${coin}`;
+        // A rule with a side filter is checked even while the coin is taken, so its watch-only row stays current.
+        if (openKey.has(key) && !rule.sides) continue;
         const counted = rule.topOnly ? list.filter((q) => q.score >= topCut) : list;
         if (counted.length < rule.minTraders) continue;
         let w = 0, wt = 0;
@@ -258,6 +276,16 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         }
         if (fresh < rule.minFresh || !fwt || sgn(fw) !== side || Math.abs(fw / fwt) < rule.minFreshBias) continue;
         const vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
+        if (rule.sides && !rule.sides.includes(side)) {
+          stillWatched.add(key);
+          if (!watchOnly.has(key)) {
+            watch.run(rule.id, coin, side, now, null, null, null, counted.length, fresh,
+              JSON.stringify({ ...entryContext(db, coin, now, vol ?? 0, counted, bias, fresh), watchOnly: true }));
+            watchOnly.set(key, 0);
+          }
+          continue;
+        }
+        if (openKey.has(key)) continue;
         if (!vol) continue;
         const ctx = JSON.stringify(entryContext(db, coin, now, vol, counted, bias, fresh));
         if (rule.dip) {
@@ -282,6 +310,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         opened++;
       }
     }
+    for (const [key, id] of watchOnly) if (id && !stillWatched.has(key)) drop.run(now, "watch_end", id);
 
     // Star shadow: star_watch rows written in the last few minutes (one worker round is ~1 minute).
     const stars = db.prepare(`SELECT coin, side, COUNT(DISTINCT address) n FROM star_watch WHERE at >= ? GROUP BY coin, side`)

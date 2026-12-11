@@ -257,13 +257,19 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
   const sideText = long ? "LONG" : "SHORT";
   const sideCls = long ? "text-long" : "text-short";
 
+  const watchOnly = kind === "watch" && !!r.ctx?.includes('"watchOnly":true');
   let status: React.ReactNode;
   if (kind === "open") {
     status = <span className={`font-extrabold ${sideCls}`}>{long ? "▲" : "▼"} {sideText}</span>;
   } else if (kind === "watch") {
     // A crypto signal waiting to buy cheaper than the traders: its side, and how far the price still has to go.
     const toGo = r.entry_lo && px ? r.side * (px / r.entry_lo - 1) : null;
-    status = r.entry_lo || r.params_id.startsWith("fresh:")
+    status = watchOnly
+      ? <span title="Top traders agree, but this side is not entered for now: watch only">
+          <span className="font-semibold italic text-muted">WATCH</span> <span className={`text-[11px] font-bold ${sideCls}`}>{sideText}</span>
+          <span className="block text-[11px] text-muted">no entry</span>
+        </span>
+      : r.entry_lo || r.params_id.startsWith("fresh:")
       ? <span title="Entry once the price is better than the top traders' own entry">
           <span className="font-semibold italic text-muted">WAIT PRICE</span> <span className={`text-[11px] font-bold ${sideCls}`}>{sideText}</span>
           {toGo !== null && toGo > 0 && <span className="block text-[11px] text-muted">{pct(toGo, 1, false)} to go</span>}
@@ -289,7 +295,7 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
       </Td>
       {kind === "watch" ? <>
         <Td>{r.entry_lo ? <span title="Wait price: entry when the price gets here">{price(r.entry_lo)}</span>
-          : r.params_id.startsWith("fresh:") ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>}</Td>
+          : r.params_id.startsWith("fresh:") && !watchOnly ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>}</Td>
         <Td muted>—</Td><Td muted>—</Td></> : <>
         <Td><EntryPx v={r.entry} /></Td>
         <Td><span className="text-short">{price(r.stop)}</span></Td>

@@ -77,14 +77,14 @@ Code: `STAR_RULE` trong `worker/fresh-rules.ts`. Ghi vào bảng `setups`, khôn
 ## Cách thoát lệnh Alerts (từ 10/12/2026)
 
 R = khoảng cắt lỗ ban đầu (1 lần biến động ngày).
-- **Stocks:** chốt **toàn bộ ở +0.5R**, cắt lỗ −1R, giữ tối đa 72 giờ.
+- **Stocks:** chốt **toàn bộ ở +0.5R**, cắt lỗ −1R, không giới hạn thời gian (72 giờ cho tới 11/12/2026).
 - **Crypto: khóa lời bậc thang, không giới hạn thời gian.**
   - Cắt lỗ −1R, không có mục tiêu chốt cố định.
   - Đạt +1R thì dời cắt lỗ lên **+0.5R**, đạt +1.5R thì lên +1R, đạt +2R thì lên +1.5R… (mỗi bậc 0.5R).
   - Lệnh chỉ đóng khi chạm cắt lỗ. Nếu cắt lỗ lúc đó đã ở vùng lời, kết quả ghi là "Profit locked".
   - Trên trang Alerts, cột STOP là mức cắt lỗ hiện tại, cột TARGET là giá mà ở đó cắt lỗ sẽ được dời lên bậc tiếp theo.
   - Backtest 10 ngày: tổng lời crypto +14.9R so với +7.8R khi chốt ở +0.5R. Nhưng toàn bộ phần lời thêm đến từ giai đoạn có xu hướng mạnh; ở giai đoạn đi ngang, bậc thang thua (−0.40R/lệnh, đúng 33%). Winrate sẽ thấp hơn trước (khoảng 60%), đổi lại có lệnh lời lớn.
-- **Chốt lời cả giỏ: ĐÃ TẮT từ 11/12/2026** (`BASKET_R = 0`), để thử chốt riêng: mỗi lệnh tự thoát theo bậc thang (crypto) hoặc +0.5R / −1R / 72h (stocks). Mục "Chốt rổ hay chốt riêng" trên Report tiếp tục so các mức rổ trên lệnh thật. Mô tả khi còn bật (10–11/12/2026): cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này **không phải nghỉ**: đủ điều kiện vào lệnh là vào lại ngay (lệnh đóng theo cách thường vẫn nghỉ 12 giờ). Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
+- **Chốt lời cả giỏ: ĐÃ TẮT từ 11/12/2026** (`BASKET_R = 0`), để thử chốt riêng: mỗi lệnh tự thoát theo bậc thang (crypto) hoặc +0.5R / −1R (stocks). Mục "Chốt rổ hay chốt riêng" trên Report tiếp tục so các mức rổ trên lệnh thật. Mô tả khi còn bật (10–11/12/2026): cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này **không phải nghỉ**: đủ điều kiện vào lệnh là vào lại ngay (lệnh đóng theo cách thường vẫn nghỉ 12 giờ). Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
   - Chạy ẩn `no_basket` theo dõi tiếp các lệnh đó với cách thoát cũ, để báo cáo hằng ngày so: chốt giỏ thu được bao nhiêu R so với để tự chạy.
 
 ## So sánh cách thoát lệnh: chạy ẨN cho lệnh Alerts
@@ -167,8 +167,9 @@ Dữ liệu Alerts cũ đã được xoá khi chuyển sang bộ này (10/12/202
 | "Lệnh mới" cùng chiều | ≥ 2 trader mở hoặc đảo lệnh trong **12h** qua, nhóm này đồng thuận **≥ 0.9** cùng chiều (gần như tất cả cùng một phía) | ≥ 2 trader trong 24h qua, nhóm này đồng thuận **≥ 0.5** cùng chiều |
 | Số lệnh cùng chiều mở cùng lúc | tối đa **8** | không giới hạn |
 | Cách vào | vào ngay (chờ giá rẻ hơn: **tạm tắt**) | vào ngay |
+| Chiều lệnh | **chỉ Short** (từ 11/12/2026); tín hiệu Long chỉ hiện ở Watching Pro Trade | cả hai |
 | Chốt lời / cắt lỗ | +0.5 / −1 × biến động ngày | +0.5 / −1 × biến động ngày |
-| Giữ tối đa | không giới hạn (bậc thang) | 72h |
+| Giữ tối đa | không giới hạn (bậc thang) | không giới hạn (72h cho tới 11/12) |
 
 - Mỗi mã chỉ mở 1 lệnh tại một thời điểm cho mỗi bộ quy tắc, và không mở lại trong vòng 12 giờ kể từ lệnh trước.
 - **Crypto chờ giá rẻ hơn trader: TẠM TẮT (10/12/2026)**, chủ sản phẩm đang xem xét thêm. Code còn giữ (`dip` trong `FRESH_RULES`); lệnh đang chờ lúc tắt được bỏ với outcome `dip_off`. Mô tả khi bật: Khi đủ điều kiện, chưa vào ngay mà chuyển sang Watching Pro Trade ("WAIT PRICE"):
@@ -228,7 +229,7 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 ## Chốt rổ hay chốt riêng (worker/basket-study.ts)
 
-- Trang Report chạy lại các lệnh Alerts thật trên đường giá 15 phút với: chốt riêng (mỗi lệnh theo cách thoát của nó: crypto bậc thang khóa lời, stocks +0.5R / −1R / 72h) và chốt rổ ở +2, +3, +4, +5, +6, +8R.
+- Trang Report chạy lại các lệnh Alerts thật trên đường giá 15 phút với: chốt riêng (mỗi lệnh theo cách thoát của nó: crypto bậc thang khóa lời, stocks +0.5R / −1R) và chốt rổ ở +2, +3, +4, +5, +6, +8R.
 - Lệnh còn đang chạy tính theo giá hiện tại. Không mô phỏng các lệnh vào lại sau khi chốt rổ.
 - Gợi ý đổi ngưỡng chỉ hiện khi một mức tốt hơn mức đang dùng ở cả hai nửa dữ liệu, sụt tối đa không tệ hơn, và đã có ≥ 3 lần chốt rổ. Không tự đổi ngưỡng.
 
@@ -236,6 +237,8 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-11 | **Crypto chỉ vào Short.** Tín hiệu Long đủ điều kiện vẫn hiện ở Watching Pro Trade ("WATCH LONG · no entry"), tự biến mất khi tín hiệu hết; không vào lệnh, không tính nghỉ 12 giờ | Chủ sản phẩm thấy các lệnh Long cho kết quả xấu. Lưu ý: 10 ngày dữ liệu là thị trường giảm, nên Short được lợi; số liệu ở máy không có lệnh Long crypto nào |
+| 2026-12-11 | Stocks: **bỏ giới hạn 72 giờ**, lệnh chỉ đóng khi chạm +0.5R hoặc −1R | Theo quyết định của chủ sản phẩm, để thử |
 | 2026-12-11 | **Tắt chốt rổ**, chuyển sang chốt riêng từng lệnh (`BASKET_R` 3 → 0) | Theo quyết định của chủ sản phẩm, để thử; backtest 1–10/12 chốt riêng +20.6R so với rổ +3R +17.0R |
 | 2026-12-11 | Report thêm mục **Chốt rổ hay chốt riêng** (worker/basket-study.ts) | Backtest 1–10/12: chốt riêng +20.6R, rổ +3R +17.0R, rổ +8R +22.6R, mẫu 1–3 lần chốt rổ; theo dõi trên lệnh thật trước khi đổi ngưỡng |
 | 2026-12-11 | **Đánh giá từng lệnh vào** (trang Report): mỗi lệnh đóng được chấm Hiệu quả / Tạm được / Kém kèm lý do vào chưa hợp lý; lý do kém nhất quán được đánh dấu Nên tránh. Trang Report thu gọn, bấm để mở | Theo yêu cầu của chủ sản phẩm: rút kinh nghiệm để tránh các kiểu vào lệnh xấu |
