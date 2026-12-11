@@ -50,6 +50,7 @@ export function AlertsView() {
   const longs = open.filter((r) => r.side > 0).length;
   const full = data.gate?.full ?? true;
   const lockedOpen = data.gate?.locked.open ?? 0;
+  const lockedWatch = data.gate?.locked.watch ?? 0;
   const watched = full ? watch.list : watch.list.slice(0, FREE_WATCH);
   const setupOf = (coin: string) => {
     const o = open.find((r) => r.coin === coin);
@@ -111,8 +112,9 @@ export function AlertsView() {
           {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
           {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
         </BoardSection>
-        <BoardSection label="Watching Pro Trade" n={watching.length + stars.length}>
-          {watching.length + stars.length === 0 && <EmptyRow text="Nothing on watch." />}
+        <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
+          after={lockedWatch > 0 ? <LockedRow n={lockedWatch} what="on watch" /> : null}>
+          {watching.length + stars.length === 0 && !lockedWatch && <EmptyRow text="Nothing on watch." />}
           {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
           {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
         </BoardSection>
@@ -179,12 +181,12 @@ function BoardSection({ label, hint, n, children, after }: {
 }
 
 /** Free: the open entries past the free ones, as one locked row. */
-function LockedRow({ n }: { n: number }) {
+function LockedRow({ n, what }: { n: number; what?: string }) {
   return (
     <tr className="border-t border-line bg-brand-soft/30">
       <td colSpan={11} className="px-4 py-3">
         <div className="board-fit flex flex-col items-center gap-2 text-center text-sm">
-          <span className="font-semibold">🔒 {n} more entry signal{n === 1 ? "" : "s"}</span>
+          <span className="font-semibold">🔒 {what ? `${n} more ${what}` : `${n} more entry signal${n === 1 ? "" : "s"}`}</span>
           <UpgradeButton className="mt-1" />
         </div>
       </td>

@@ -24,6 +24,7 @@ export const FREE_LIMITS = {
   events: 10,                   // rows in Live position changes
   eventDelayMs: 5 * 60_000,     // ...5 minutes behind
   setups: 2,                    // Alerts: newest open entries shown in full; the rest are Premium
+  watchShare: 0.2,              // Alerts: share of Watching Pro Trade rows shown (newest, at least 1); the rest are Premium
   watchlist: 3,
   stockTickers: 12,             // stocks table: the busiest per group (US Tech, Indices…)                 // Alerts watchlist tickers
 };

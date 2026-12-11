@@ -54,6 +54,16 @@ function usersDb(): DatabaseSync {
       user_id INTEGER NOT NULL,
       PRIMARY KEY (day, user_id)
     );
+    -- Tier changes made by an admin on the Admin page: who, when, from what to what.
+    CREATE TABLE IF NOT EXISTS tier_changes (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL,
+      at         INTEGER NOT NULL,
+      by_user    TEXT NOT NULL,
+      from_tier  TEXT NOT NULL,
+      to_tier    TEXT NOT NULL,
+      until      INTEGER           -- Premium or trial end; NULL for Free
+    );
     CREATE TABLE IF NOT EXISTS premium_events (
       id      INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -144,6 +154,9 @@ export async function createUser(i: SignupInput): Promise<{ user?: User; errors?
   return { user: getUserById(Number(r.lastInsertRowid))! };
 }
 
+export function getUserByUsername(username: string): User | null {
+  return (usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at, premium_until FROM users WHERE username = ?").get(username) as User | undefined) ?? null;
+}
 function getUserById(id: number): User | null {
   return (usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at, premium_until FROM users WHERE id=?").get(id) as User | undefined) ?? null;
 }
@@ -274,6 +287,28 @@ export function grantPremium(username: string, days: number): User | null {
   const until = days <= 0 ? null : Math.max(now, u.premium_until ?? 0) + days * DAY;
   d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
   d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(u.id, now, days, "admin");
+  return getUserById(u.id);
+}
+
+/** Admin: put an account on a tier now. premium: for days (null = no end); trial: days from now; free: trial and Premium end now.
+ * A Whop subscription that renews later grants Premium again: cancel it on Whop to keep the change. */
+export const FOREVER_MS = 100 * 365 * DAY;
+export function setTier(username: string, tier: "premium" | "trial" | "free", days: number | null, by: string, fromTier: string): User | null {
+  const d = usersDb();
+  const u = d.prepare("SELECT id, trial_ends_at FROM users WHERE username = ?").get(username) as { id: number; trial_ends_at: number } | undefined;
+  if (!u) return null;
+  const now = Date.now();
+  let until: number | null = null;
+  if (tier === "premium") {
+    until = days === null ? now + FOREVER_MS : now + days * DAY;
+    d.prepare("UPDATE users SET premium_until = ? WHERE id = ?").run(until, u.id);
+    d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(u.id, now, days === null ? 36500 : days, "admin");
+  } else {
+    until = tier === "trial" ? now + (days ?? 7) * DAY : null;
+    d.prepare("UPDATE users SET premium_until = NULL, trial_ends_at = ? WHERE id = ?").run(tier === "trial" ? until : Math.min(u.trial_ends_at, now), u.id);
+    d.prepare("INSERT INTO premium_events(user_id, at, days, source) VALUES(?,?,?,?)").run(u.id, now, 0, "admin");
+  }
+  d.prepare("INSERT INTO tier_changes(user_id, at, by_user, from_tier, to_tier, until) VALUES(?,?,?,?,?,?)").run(u.id, now, by, fromTier, tier, until);
   return getUserById(u.id);
 }
 

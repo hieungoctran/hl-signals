@@ -20,11 +20,15 @@ export function AdminUsers() {
   const load = () => fetch("/api/admin/users", { cache: "no-store" }).then((r) => r.json()).then((j) => setUsers(j.users ?? []));
   useEffect(() => { load(); }, []);
 
-  const grant = async (username: string, days: number) => {
-    if (days <= 0 && !confirm(`Remove Premium from ${username}?`)) return;
-    const r = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, days }) });
+  const setTier = async (u: U, tier: U["tier"], days: number | null) => {
+    const span = tier === "free" ? "" : days === null ? " with no end date" : ` for ${days} day${days === 1 ? "" : "s"}`;
+    const paid = u.whop_membership_id && u.subscription_status === "active" && tier !== "premium"
+      ? "\n\nThis account pays through Whop: its next renewal will give Premium back. Cancel the subscription on Whop to keep this change." : "";
+    if (!confirm(`Change ${u.username} from ${u.tier} to ${tier}${span}?${paid}`)) return;
+    const r = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "set_tier", username: u.username, tier, days }) });
     const j = await r.json();
-    setMsg(r.ok ? (days > 0 ? `${username}: Premium until ${date(j.premium_until)}` : `${username}: Premium removed`) : `Error: ${j.error}`);
+    setMsg(r.ok ? `${u.username}: now ${j.tier}${j.tier === "premium" ? ` until ${date(j.premium_until)}` : j.tier === "trial" ? ` until ${date(j.trial_ends_at)}` : ""}` : `Error: ${j.error}`);
     load();
   };
 
@@ -62,7 +66,7 @@ export function AdminUsers() {
       <section className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead><tr className="border-b border-line">
-            <Th left>User</Th><Th left>Tier</Th><Th>Joined</Th><Th>Trial ends</Th><Th>Premium until</Th><Th>Paid</Th><Th>Give Premium</Th>
+            <Th left>User</Th><Th left>Tier</Th><Th>Joined</Th><Th>Trial ends</Th><Th>Premium until</Th><Th>Paid</Th><Th>Change tier</Th>
           </tr></thead>
           <tbody>
             {shown.map((u) => (
@@ -73,13 +77,7 @@ export function AdminUsers() {
                 <Td>{date(u.trial_ends_at)}</Td>
                 <Td>{date(u.premium_until)}</Td>
                 <Td>{u.whop_membership_id ? `Whop · ${u.billing_period === "year" ? "yearly" : "monthly"}${u.subscription_status && u.subscription_status !== "active" ? ` · ${u.subscription_status}` : ""}` : "—"}</Td>
-                <Td>
-                  <span className="flex justify-end gap-1.5">
-                    <button onClick={() => grant(u.username, 30)} className="btn btn-ghost btn-sm">+30 days</button>
-                    <button onClick={() => grant(u.username, 365)} className="btn btn-ghost btn-sm">+1 year</button>
-                    {u.premium_until && <button onClick={() => grant(u.username, 0)} className="btn btn-ghost btn-sm text-short">Remove</button>}
-                  </span>
-                </Td>
+                <Td>{u.admin ? <span className="text-xs text-muted">always Premium</span> : <TierControl u={u} onSet={setTier} />}</Td>
               </tr>
             ))}
           </tbody>
@@ -87,5 +85,32 @@ export function AdminUsers() {
       </section>
       </div>
     </div>
+  );
+}
+
+/** Pick a tier and how long, then apply (the page asks to confirm first). */
+function TierControl({ u, onSet }: { u: U; onSet: (u: U, tier: U["tier"], days: number | null) => void }) {
+  const [tier, setTier] = useState<U["tier"]>(u.tier === "premium" ? "free" : "premium");
+  const [len, setLen] = useState("30");
+  const [custom, setCustom] = useState("");
+  const options = tier === "premium" ? [["30", "30 days"], ["365", "1 year"], ["custom", "Custom days"], ["forever", "No end"]]
+    : tier === "trial" ? [["7", "7 days"], ["14", "14 days"], ["custom", "Custom days"]] : [];
+  const days = len === "forever" ? null : len === "custom" ? Number(custom) : Number(len);
+  const ok = tier === "free" || len === "forever" || (Number.isFinite(days) && (days ?? 0) >= 1);
+  return (
+    <span className="flex items-center justify-end gap-1.5">
+      <select value={tier} onChange={(e) => { const t = e.target.value as U["tier"]; setTier(t); setLen(t === "trial" ? "7" : "30"); }} className="input h-8 w-28 py-0 text-xs">
+        <option value="premium">Premium</option><option value="trial">Trial</option><option value="free">Free</option>
+      </select>
+      {options.length > 0 && (
+        <select value={len} onChange={(e) => setLen(e.target.value)} className="input h-8 w-32 py-0 text-xs">
+          {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      )}
+      {len === "custom" && tier !== "free" && (
+        <input value={custom} onChange={(e) => setCustom(e.target.value.replace(/\D/g, ""))} placeholder="days" inputMode="numeric" className="input h-8 w-16 py-0 text-xs" />
+      )}
+      <button disabled={!ok} onClick={() => onSet(u, tier, tier === "free" ? null : days)} className="btn btn-ghost btn-sm disabled:opacity-40">Apply</button>
+    </span>
   );
 }
