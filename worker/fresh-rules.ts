@@ -71,10 +71,10 @@ export const FRESH_RULES: FreshRule[] = [
   // Tightened Dec 10, 2026 (docs/signal-rules.md): crypto fresh window 24h → 12h and the fresh group nearly unanimous;
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
   // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
-  // Crypto from Dec 11, 2026: 4+ traders (6+ until Dec 11 afternoon) opened the same side within 2h (80%+ of those who went in), most of them at
+  // Crypto from Dec 11, 2026: 4+ traders opened the same side within 4h (6+ in 2h until Dec 11 afternoon, then 4+ in 2h) (80%+ of those who went in), most of them at
   // break-even or losing (median at most +0.1 vol). Short only; ladder exit; no cap on open trades.
   { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
-    recent: { h: 2, n: 4, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
+    recent: { h: 4, n: 4, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
   // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R / -1R.
   { id: "fresh:crypto:trust", trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
     maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
