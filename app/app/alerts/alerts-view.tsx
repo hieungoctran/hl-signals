@@ -107,13 +107,16 @@ export function AlertsView() {
             ))}
           </BoardSection>
         )}
+        {/* Free sees a sample: the best-performing rows by profit now. Said in the title so nobody reads it as the whole record. */}
         <BoardSection label="Entry signals" n={open.length + lockedOpen}
+          hint={lockedOpen > 0 ? `showing the ${open.length} best-performing` : undefined}
           after={open.length > 0 || lockedOpen > 0
-            ? <>{open.length > 0 && <TotalRow rows={open} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
+            ? <>{open.length > 0 && <TotalRow rows={open} shown={lockedOpen > 0} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
           {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
           {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
         </BoardSection>
         <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
+          hint={lockedWatch > 0 ? `showing the ${watching.length + stars.length} best-performing` : undefined}
           after={lockedWatch > 0 ? <LockedRow n={lockedWatch} what="on watch" /> : null}>
           {watching.length + stars.length === 0 && !lockedWatch && <EmptyRow text="Nothing on watch." />}
           {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
@@ -183,7 +186,7 @@ function LockedRow({ n, what }: { n: number; what?: string }) {
 }
 
 /** Under the open entries: their profit added up, in % and in R (R = each trade's first stop distance). */
-function TotalRow({ rows }: { rows: SetupRow[] }) {
+function TotalRow({ rows, shown }: { rows: SetupRow[]; shown?: boolean }) {
   let pctSum = 0, rSum = 0;
   for (const r of rows) {
     if (!r.mark_px || !r.entry) continue;
@@ -196,7 +199,7 @@ function TotalRow({ rows }: { rows: SetupRow[] }) {
   return (
     <tr className="border-t-2 border-line bg-surface-2 font-semibold">
       <C col="time" />
-      <C col="symbol" className="text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</C>
+      <C col="symbol" className="text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} {shown ? "shown" : "open"}</C>
       <C col="price" /><C col="status" /><C col="entry" /><C col="stop" /><C col="target" /><C col="rr" />
       <C col="profit" className="leading-tight">
         <span className={cls(pctSum)} title="Sum of each open trade's profit %">{pct(pctSum, 1)}</span>
