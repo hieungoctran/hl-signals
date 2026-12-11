@@ -72,9 +72,10 @@ export const FRESH_RULES: FreshRule[] = [
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
-  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ top-25% traders on the majority side (consensus 0.5),
-  // each down 3% or more from their own entry. Same exits as the stocks rule; one trade per coin across rules.
-  { id: "fresh:stocks:dip", market: "stocks", topOnly: true, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ top-25% traders on one side, each down 3% or more
+  // from their own entry, whichever side the majority is on (stocks trade in a range). Same exits as the stocks rule;
+  // one trade per coin across rules.
+  { id: "fresh:stocks:dip", market: "stocks", topOnly: true, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 3, pct: 0.03 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
@@ -317,6 +318,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         bias = wt ? w / wt : 0;
         if (Math.abs(bias) < rule.minBias) continue;
         side = sgn(bias);
+        if (rule.underwater) {
+          // The side is where the traders are losing, majority or not: the side with more of them down pct or more.
+          const downOn = (sd: number) => counted.filter((q) => sgn(q.szi) === sd && q.entry_px && sd * (px / q.entry_px - 1) <= -rule.underwater!.pct).length;
+          side = downOn(1) >= downOn(-1) ? 1 : -1;
+        }
         // Fresh agreement: positions (any followed trader) opened within freshH, weighted consensus on our side.
         let fw = 0, fwt = 0;
         for (const q of list) {
