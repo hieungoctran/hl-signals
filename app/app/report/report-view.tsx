@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Td, Th } from "@/components/ui";
 import type { DailyReport, MarketReport, Stats } from "@/worker/daily-report";
+import type { BasketStudy } from "@/worker/basket-study";
 import { REASONS, VERDICTS, type ReviewAnalysis, type ReviewedTrade, type Verdict } from "@/worker/entry-review";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -182,13 +183,42 @@ function ReviewRow({ t }: { t: ReviewedTrade }) {
 }
 
 type Props = { report: DailyReport | null; days: string[]; preview: boolean;
-  reviews: { analysis: ReviewAnalysis; trades: ReviewedTrade[]; total: number; page: number; pages: number } | null; poorOnly: boolean; listOpen: boolean };
+  reviews: { analysis: ReviewAnalysis; trades: ReviewedTrade[]; total: number; page: number; pages: number } | null; poorOnly: boolean; listOpen: boolean;
+  basket: BasketStudy | null };
+
+function Basket({ b }: { b: BasketStudy }) {
+  const name = (l: number) => (l ? `Rổ +${l}R` : "Chốt riêng");
+  const best = b.levels.find((l) => l.level === b.best), cur = b.levels.find((l) => l.level === b.current);
+  return (
+    <Fold title="Chốt rổ hay chốt riêng"
+      summary={best && cur ? <>Tốt nhất: <b>{name(best.level)}</b> <span className={tone(best.totalR)}>{fR(best.totalR)}</span> · đang dùng {b.current ? `rổ +${b.current}R` : "chốt riêng"}: <span className={tone(cur.totalR)}>{fR(cur.totalR)}</span></> : "Chưa có lệnh"}>
+      <p className="text-sm">{b.suggestion ?? "Chưa có gợi ý đổi ngưỡng: một mức khác chỉ được gợi ý khi tốt hơn ở cả hai nửa dữ liệu, sụt tối đa không tệ hơn và đã có ít nhất 3 lần chốt rổ."}</p>
+      <SubFold title="Bảng so sánh các mức">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr><Th left>Cách chốt</Th><Th>Lần chốt rổ</Th><Th>Lệnh đã đóng / đang chạy</Th><Th>Tổng R</Th><Th>TB / lệnh</Th><Th>Winrate</Th><Th>Sụt tối đa</Th><Th>Nửa đầu</Th><Th>Nửa sau</Th></tr></thead>
+            <tbody>{b.levels.map((l) => (
+              <tr key={l.level} className={`border-t border-line ${l.level === b.current ? "bg-surface-2" : ""}`}>
+                <td className="px-3 py-2 text-left">{name(l.level)}{l.level === b.current ? " (đang dùng)" : ""}{l.level === b.best ? " ★" : ""}</td>
+                <Td>{l.level ? l.baskets : "—"}</Td><Td muted>{l.closed} / {l.open}</Td>
+                <Td><span className={tone(l.totalR)}>{fR(l.totalR)}</span></Td><Td>{fR(l.avgR)}</Td><Td>{pct(l.win)}</Td>
+                <Td><span className="text-short">{fR(-l.maxDD)}</span></Td><Td muted>{fR(l.firstHalf)}</Td><Td muted>{fR(l.secondHalf)}</Td>
+              </tr>))}</tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Chạy lại {b.trades} lệnh thật trên đường giá 15 phút. Lệnh còn đang chạy được tính theo giá hiện tại (lời chưa chốt). Không tính các lệnh vào lại sau khi chốt rổ.
+        </p>
+      </SubFold>
+    </Fold>
+  );
+}
 
 function Box({ label, children }: { label: string; children: React.ReactNode }) {
   return <div className="rounded-xl border border-line p-3"><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{label}</div>{children}</div>;
 }
 
-export function ReportView({ report, days, preview, reviews, poorOnly, listOpen }: Props) {
+export function ReportView({ report, days, preview, reviews, poorOnly, listOpen, basket }: Props) {
   if (!report) return <p className="text-sm text-muted">Chưa có dữ liệu.</p>;
   return (
     <div className="space-y-4">
@@ -208,6 +238,7 @@ export function ReportView({ report, days, preview, reviews, poorOnly, listOpen 
         <ul className="list-disc space-y-1 pl-5 text-sm">{report.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
       </Fold>
       {reviews && <Reviews data={reviews} poorOnly={poorOnly} listOpen={listOpen} />}
+      {basket && <Basket b={basket} />}
       {report.markets.map((m) => <Market key={m.market} m={m} />)}
       {report.exits.length > 0 && (
         <Fold title="So sánh cách thoát lệnh" summary={`${report.exits.length} cách thoát chạy ẩn`}>

@@ -15,8 +15,9 @@ import { marketOf, type Market } from "./signals.ts";
 
 const HOUR = 3_600_000;
 const COOLDOWN_H = 12;
-/** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market. */
-export const BASKET_R = 3;
+/** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market.
+ * 0 = off: each trade runs to its own exit (switched off Dec 11, 2026 to test closing trades one by one; it was 3). */
+export const BASKET_R = 0;
 
 export type FreshRule = {
   id: string; market: Market;
@@ -201,7 +202,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
     }
     // Basket take-profit, over the trades users see (the hidden star rule is left out).
     const basketR = basket.reduce((a, b) => a + b.r, 0);
-    if (basket.length && basketR >= BASKET_R) {
+    if (BASKET_R > 0 && basket.length && basketR >= BASKET_R) {
       for (const b of basket) close.run(now, b.px, "basket_tp", b.side * (b.px / b.entry - 1), b.id);
       closed += basket.length;
       basketLog = `basket TP: closed ${basket.length} trades at +${basketR.toFixed(2)}R`;

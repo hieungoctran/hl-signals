@@ -1,6 +1,7 @@
 import { getDb } from "./db";
 import { FRESH_RULES } from "@/worker/fresh-rules";
 import { buildReport, type DailyReport } from "@/worker/daily-report";
+import { basketStudy, type BasketStudy } from "@/worker/basket-study";
 import { analyzeReviews, loadReviewed, type ReviewAnalysis, type ReviewedTrade } from "@/worker/entry-review";
 
 export type Status = {
@@ -385,4 +386,10 @@ export function getEntryReviews(poorOnly: boolean, page: number, size = 20):
   const pages = Math.max(1, Math.ceil(list.length / size));
   const p = Math.min(Math.max(1, page), pages);
   return { analysis: analyzeReviews(db, all), trades: list.slice((p - 1) * size, p * size), total: list.length, page: p, pages };
+}
+
+/** Basket take-profit levels against each trade alone, replayed on the live Alerts entries (worker/basket-study.ts). */
+export function getBasketStudy(): BasketStudy | null {
+  const db = getDb();
+  return db ? basketStudy(db) : null;
 }

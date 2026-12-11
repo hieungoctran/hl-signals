@@ -84,7 +84,7 @@ R = khoảng cắt lỗ ban đầu (1 lần biến động ngày).
   - Lệnh chỉ đóng khi chạm cắt lỗ. Nếu cắt lỗ lúc đó đã ở vùng lời, kết quả ghi là "Profit locked".
   - Trên trang Alerts, cột STOP là mức cắt lỗ hiện tại, cột TARGET là giá mà ở đó cắt lỗ sẽ được dời lên bậc tiếp theo.
   - Backtest 10 ngày: tổng lời crypto +14.9R so với +7.8R khi chốt ở +0.5R. Nhưng toàn bộ phần lời thêm đến từ giai đoạn có xu hướng mạnh; ở giai đoạn đi ngang, bậc thang thua (−0.40R/lệnh, đúng 33%). Winrate sẽ thấp hơn trước (khoảng 60%), đổi lại có lệnh lời lớn.
-- **Chốt lời cả giỏ (từ 10/12/2026, chưa backtest):** cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này **không phải nghỉ**: đủ điều kiện vào lệnh là vào lại ngay (lệnh đóng theo cách thường vẫn nghỉ 12 giờ). Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
+- **Chốt lời cả giỏ: ĐÃ TẮT từ 11/12/2026** (`BASKET_R = 0`), để thử chốt riêng: mỗi lệnh tự thoát theo bậc thang (crypto) hoặc +0.5R / −1R / 72h (stocks). Mục "Chốt rổ hay chốt riêng" trên Report tiếp tục so các mức rổ trên lệnh thật. Mô tả khi còn bật (10–11/12/2026): cứ 10 giây cộng lời/lỗ theo R của mọi lệnh Alerts đang mở (crypto và stocks chung một giỏ; quy tắc ★ chạy ẩn không tính). Tổng **≥ +3R** thì đóng toàn bộ theo giá hiện tại, kết quả "Basket take-profit". Mã bị đóng kiểu này **không phải nghỉ**: đủ điều kiện vào lệnh là vào lại ngay (lệnh đóng theo cách thường vẫn nghỉ 12 giờ). Hằng số `BASKET_R` trong `worker/fresh-rules.ts`.
   - Chạy ẩn `no_basket` theo dõi tiếp các lệnh đó với cách thoát cũ, để báo cáo hằng ngày so: chốt giỏ thu được bao nhiêu R so với để tự chạy.
 
 ## So sánh cách thoát lệnh: chạy ẨN cho lệnh Alerts
@@ -226,10 +226,18 @@ Công cụ: `npm run backtest` (lấy dữ liệu và replay); thêm `-- --no-fe
   - Bị kéo ngược ngay: lỗ ≥ 0.7R trong giờ đầu.
 - **Nên tránh:** với mỗi lý do (và khung giờ vào), so lệnh có với lệnh không có. Chỉ đánh dấu khi có ≥ 10 lệnh và R trung bình kém hơn ít nhất 0.1R ở cả tổng lẫn hai nửa dữ liệu. Chỉ là gợi ý; quy tắc chỉ đổi khi chủ sản phẩm duyệt.
 
+## Chốt rổ hay chốt riêng (worker/basket-study.ts)
+
+- Trang Report chạy lại các lệnh Alerts thật trên đường giá 15 phút với: chốt riêng (mỗi lệnh theo cách thoát của nó: crypto bậc thang khóa lời, stocks +0.5R / −1R / 72h) và chốt rổ ở +2, +3, +4, +5, +6, +8R.
+- Lệnh còn đang chạy tính theo giá hiện tại. Không mô phỏng các lệnh vào lại sau khi chốt rổ.
+- Gợi ý đổi ngưỡng chỉ hiện khi một mức tốt hơn mức đang dùng ở cả hai nửa dữ liệu, sụt tối đa không tệ hơn, và đã có ≥ 3 lần chốt rổ. Không tự đổi ngưỡng.
+
 ## Nhật ký thay đổi
 
 | Ngày | Thay đổi | Lý do / số liệu |
 |---|---|---|
+| 2026-12-11 | **Tắt chốt rổ**, chuyển sang chốt riêng từng lệnh (`BASKET_R` 3 → 0) | Theo quyết định của chủ sản phẩm, để thử; backtest 1–10/12 chốt riêng +20.6R so với rổ +3R +17.0R |
+| 2026-12-11 | Report thêm mục **Chốt rổ hay chốt riêng** (worker/basket-study.ts) | Backtest 1–10/12: chốt riêng +20.6R, rổ +3R +17.0R, rổ +8R +22.6R, mẫu 1–3 lần chốt rổ; theo dõi trên lệnh thật trước khi đổi ngưỡng |
 | 2026-12-11 | **Đánh giá từng lệnh vào** (trang Report): mỗi lệnh đóng được chấm Hiệu quả / Tạm được / Kém kèm lý do vào chưa hợp lý; lý do kém nhất quán được đánh dấu Nên tránh. Trang Report thu gọn, bấm để mở | Theo yêu cầu của chủ sản phẩm: rút kinh nghiệm để tránh các kiểu vào lệnh xấu |
 | 2026-12-10 | Crypto: tối đa 8 lệnh cùng chiều (thay vì 5) | Chủ sản phẩm quyết định |
 | 2026-12-10 | Tạm tắt bước chờ giá rẻ hơn trader; crypto vào lệnh ngay khi đủ điều kiện | Chủ sản phẩm muốn xem xét thêm |
