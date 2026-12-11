@@ -21,7 +21,7 @@ export function ensureReportTable(db: DatabaseSync) {
 }
 
 type Trade = {
-  id: number; coin: string; side: number; market: "crypto" | "stocks"; entryAt: number; closedAt: number;
+  id: number; rule: string; coin: string; side: number; market: "crypto" | "stocks"; entryAt: number; closedAt: number;
   r: number; win: boolean; outcome: string; holdH: number; mfeR: number; maeR: number; ctx: EntryContext | null;
 };
 export type Stats = { n: number; wins: number; win: number; avgR: number; totalR: number };
@@ -52,6 +52,9 @@ const fR = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`;
 /** The features each closed trade is grouped by. Values are short labels; null = unknown (no context recorded). */
 const FEATURES: { name: string; label: (t: Trade) => string | null }[] = [
   { name: "Chiều lệnh", label: (t) => (t.side > 0 ? "Long" : "Short") },
+  // Which rule entered: stocks run two; crypto moved from v1 to v2 on Dec 11, 2026.
+  { name: "Luật vào", label: (t) => (t.rule === "fresh:stocks:dip" ? "Trader đang lỗ ≥ 3%" : t.rule === "fresh:crypto:v2" ? "≥ 6 trader vào trong 2h"
+    : t.market === "stocks" ? "Đồng thuận + lệnh mới" : "Đồng thuận top 25% (cũ)") },
   { name: "Giờ vào (VN)", label: (t) => { const h = t.ctx?.hourVN ?? (new Date(t.entryAt).getUTCHours() + 7) % 24; return h < 6 ? "00–06h" : h < 12 ? "06–12h" : h < 18 ? "12–18h" : "18–24h"; } },
   { name: "Mã", label: (t) => t.coin.replace(/^xyz:/, "") },
   { name: "BTC 24h", label: (t) => { const x = t.ctx?.btc24; return x === null || x === undefined ? null : x < -0.03 ? "giảm > 3%" : x < 0 ? "giảm 0–3%" : x < 0.03 ? "tăng 0–3%" : "tăng > 3%"; } },
@@ -85,7 +88,7 @@ function loadTrades(db: DatabaseSync): { closed: Trade[]; open: Map<string, numb
     const mae = (x.side > 0 ? 1 - lo / x.entry : hi / x.entry - 1) / R;
     let ctx: EntryContext | null = null;
     try { ctx = x.ctx ? JSON.parse(x.ctx) : null; } catch { ctx = null; }
-    closed.push({ id: x.id, coin: x.coin, side: x.side, market, entryAt: x.entry_at, closedAt: x.closed_at, r: x.ret / R, win: x.ret > 0,
+    closed.push({ id: x.id, rule: x.params_id, coin: x.coin, side: x.side, market, entryAt: x.entry_at, closedAt: x.closed_at, r: x.ret / R, win: x.ret > 0,
       outcome: x.outcome ?? "closed", holdH: (x.closed_at - x.entry_at) / HOUR, mfeR: Math.max(0, mfe), maeR: Math.max(0, mae), ctx });
   }
   return { closed, open, since: rows.length ? Math.min(...rows.map((r) => r.entry_at)) : null };

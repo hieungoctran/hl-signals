@@ -34,6 +34,15 @@ export type FreshRule = {
   /** Buy cheaper than the crowd: don't enter at the signal; wait up to waitH for the price to be k × daily vol
    * worse than the fresh traders' average entry, and drop it if they are cancelK × vol in profit first. */
   dip?: { k: number; waitH: number; cancelK: number };
+  /** Traders underwater: instead of fresh agreement, at least n counted traders on our side are each down pct or more
+   * from their own entry (price moved against them). minFresh/minFreshBias are not used then. */
+  underwater?: { n: number; pct: number };
+  /** A group just went in: at least n traders opened or flipped here within h hours (per person), at least share of
+   * those recent entrants on one side, and their median profit from their own entry at most tolVol × daily vol.
+   * Replaces the counts above (minTraders, minBias, fresh*). */
+  recent?: { h: number; n: number; share: number; tolVol: number };
+  /** Retired: no new signals or watch rows; its open trades still run to their exits. */
+  off?: boolean;
   /** Only these sides are entered (1 long, -1 short). A signal on another side is only shown in Watching Pro Trade. */
   sides?: number[];
   tpK: number; slK: number;
@@ -56,8 +65,17 @@ export const FRESH_RULES: FreshRule[] = [
   // Tightened Dec 10, 2026 (docs/signal-rules.md): crypto fresh window 24h → 12h and the fresh group nearly unanimous;
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
   // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
-  { id: "fresh:crypto:v1", market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
+  // Crypto from Dec 11, 2026: 6+ traders opened the same side within 2h (80%+ of those who went in), most of them at
+  // break-even or losing (median at most +0.1 vol). Short only; ladder exit; at most 8 open.
+  { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 8,
+    recent: { h: 2, n: 6, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
+  // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
+  { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
+  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ top-25% traders on the majority side (consensus 0.5),
+  // each down 3% or more from their own entry. Same exits as the stocks rule; one trade per coin across rules.
+  { id: "fresh:stocks:dip", market: "stocks", topOnly: true, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+    underwater: { n: 3, pct: 0.03 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
 
@@ -174,7 +192,14 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         OR (state = 'dropped' AND outcome NOT IN ('dip_off', 'watch_end') AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
-  const lastClose = db.prepare("SELECT MAX(closed_at) t FROM setups WHERE params_id = ? AND coin = ? AND state = 'closed'");
+  // One open trade per coin, whichever rule holds it.
+  // Only the shown rules count: the hidden star rule and older study rows (setup:*) are not Alerts trades.
+  const shownIds = FRESH_RULES.map((r) => r.id);
+  const coinTaken = db.prepare(`SELECT 1 FROM setups WHERE coin = ? AND state = 'entry' AND params_id != ?
+    AND params_id IN (${shownIds.map(() => "?").join(",")}) LIMIT 1`);
+  // Last close on the coin by any shown rule (a v1 trade closed by the basket counts for v2 too).
+  const lastClose = db.prepare(`SELECT MAX(closed_at) t FROM setups WHERE coin = ? AND state = 'closed'
+    AND params_id IN (${shownIds.map(() => "?").join(",")})`);
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
@@ -268,21 +293,44 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const key = `${rule.id}|${coin}`;
         // A rule with a side filter is checked even while the coin is taken, so its watch-only row stays current.
         if (openKey.has(key) && !rule.sides) continue;
-        const counted = rule.topOnly ? list.filter((q) => q.score >= topCut) : list;
+        if (rule.off) continue; // retired: its open trades still run to their exits above
+        let counted: typeof list, bias: number, side: number, fresh = 0;
+        let vol: number | null | undefined;
+        if (rule.recent) {
+          // A group just went in: traders (counted per person, not by size) who opened or flipped here within h hours,
+          // nearly all on one side, and most of them at break-even or losing (median, from each one's own entry).
+          const { h, n, share, tolVol } = rule.recent;
+          const recent = list.filter((q) => q.opened_at && now - q.opened_at <= h * HOUR);
+          const longs = recent.filter((q) => q.szi > 0), shorts = recent.filter((q) => q.szi < 0);
+          const grp = longs.length >= shorts.length ? longs : shorts;
+          if (grp.length < n || grp.length < share * recent.length) continue;
+          side = sgn(grp[0].szi);
+          const pnl = grp.filter((q) => q.entry_px).map((q) => side * (px / q.entry_px! - 1)).sort((a, b) => a - b);
+          vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
+          if (!pnl.length || !vol || pnl[Math.floor(pnl.length / 2)] > tolVol * vol) continue;
+          counted = grp; bias = (side * grp.length) / recent.length; fresh = grp.length;
+        } else {
+        counted = rule.topOnly ? list.filter((q) => q.score >= topCut) : list;
         if (counted.length < rule.minTraders) continue;
         let w = 0, wt = 0;
         for (const q of counted) { w += sgn(q.szi) * q.score; wt += q.score; }
-        const bias = wt ? w / wt : 0;
+        bias = wt ? w / wt : 0;
         if (Math.abs(bias) < rule.minBias) continue;
-        const side = sgn(bias);
+        side = sgn(bias);
         // Fresh agreement: positions (any followed trader) opened within freshH, weighted consensus on our side.
-        let fw = 0, fwt = 0, fresh = 0;
+        let fw = 0, fwt = 0;
         for (const q of list) {
           if (!q.opened_at || now - q.opened_at > rule.freshH * HOUR) continue;
           fresh++; fw += sgn(q.szi) * q.score; fwt += q.score;
         }
-        if (fresh < rule.minFresh || !fwt || sgn(fw) !== side || Math.abs(fw / fwt) < rule.minFreshBias) continue;
-        const vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
+        if (rule.underwater) {
+          const { n, pct } = rule.underwater;
+          const down = counted.filter((q) => sgn(q.szi) === side && q.entry_px && side * (px / q.entry_px - 1) <= -pct).length;
+          if (down < n) continue;
+          fresh = down; // stored as "adders": the traders underwater
+        } else if (fresh < rule.minFresh || !fwt || sgn(fw) !== side || Math.abs(fw / fwt) < rule.minFreshBias) continue;
+        }
+        if (vol === undefined) vol = dailyVol(histStmt.all(coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
         if (rule.sides && !rule.sides.includes(side)) {
           stillWatched.add(key);
           if (!watchOnly.has(key) && vol) {
@@ -295,7 +343,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         }
         if (openKey.has(key)) continue;
         // Re-entry needs a new signal: REENTRY_NEW positions on our side opened since the last close on this coin.
-        const closedAt = (lastClose.get(rule.id, coin) as { t: number | null } | undefined)?.t;
+        const closedAt = (lastClose.get(coin, ...shownIds) as { t: number | null } | undefined)?.t;
         if (closedAt && list.filter((q) => sgn(q.szi) === side && q.opened_at && q.opened_at > closedAt).length < REENTRY_NEW) continue;
         if (!vol) continue;
         const ctx = JSON.stringify(entryContext(db, coin, now, vol, counted, bias, fresh));
@@ -314,6 +362,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           // Already at or past the wait price: enter now.
         }
         if (rule.maxSameSide && (sideCount.get(`${rule.id}|${side}`) ?? 0) >= rule.maxSameSide) continue;
+        if (coinTaken.get(coin, rule.id, ...shownIds)) continue;
         const lv = levels(rule, side, px, vol);
         insert.run(rule.id, coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, counted.length, fresh, px, px, lv.stop, ctx);
         openKey.add(`${rule.id}|${coin}`);
