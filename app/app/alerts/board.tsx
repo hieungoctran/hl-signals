@@ -10,8 +10,9 @@ const SHOW: Record<Col, string> = {
 };
 const WIDTH: Record<Col, string> = {
   // Widths count on wide screens (fixed layout); below lg the table sizes columns to their content.
-  time: "lg:w-[84px]", symbol: "min-w-[110px]", price: "lg:w-[100px]", status: "lg:w-[180px]", entry: "lg:w-[100px]",
-  stop: "lg:w-[92px]", target: "lg:w-[92px]", rr: "lg:w-[48px]", profit: "lg:w-[84px]", risk: "w-[200px]",
+  // Status stays narrow (its longest label is two lines) and the number columns share one width, so the gaps match.
+  time: "lg:w-[84px]", symbol: "min-w-[110px]", price: "lg:w-[100px]", status: "lg:w-[124px]", entry: "lg:w-[108px]",
+  stop: "lg:w-[108px]", target: "lg:w-[108px]", rr: "lg:w-[60px]", profit: "lg:w-[84px]", risk: "w-[210px]",
 };
 const LEFT: Partial<Record<Col, boolean>> = { time: true, symbol: true, status: true, risk: true };
 export const BOARD_COLS = 10;
@@ -52,9 +53,9 @@ export function TimeCell({ t, title }: { t: number | null | undefined; title?: s
   const d = new Date(t);
   return (
     <C col="time" className="text-[11px] leading-tight text-muted">
-      <span title={title ?? d.toLocaleString()}>
-        <span className="block font-semibold text-fg">{d.toLocaleDateString([], { month: "short", day: "numeric" })}</span>
-        {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })}
+      <span title={title ?? d.toLocaleString("en-US")}>
+        <span className="block font-semibold text-fg">{d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+        {d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
       </span>
     </C>
   );

@@ -30,7 +30,7 @@ function measure(r: SetupRow) {
   return { risk, reward, ret, r: ret !== null && risk > 0 ? ret / risk : null, best, worst, open, last, end };
 }
 
-const fmtTime = (t: number | null) => (t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
+const fmtTime = (t: number | null) => (t ? new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "—");
 const dur = (ms: number) => {
   const h = ms / 3_600_000;
   return h < 1 ? `${Math.max(1, Math.round(h * 60))}m` : h < 48 ? `${h.toFixed(h < 10 ? 1 : 0)}h` : `${(h / 24).toFixed(1)}d`;

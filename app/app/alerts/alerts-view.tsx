@@ -83,7 +83,7 @@ export function AlertsView() {
         <div className="flex flex-wrap items-center justify-center gap-3 text-xs text-muted">
           <span className="num relative flex items-center gap-2 overflow-hidden rounded-full border border-line bg-surface px-3 py-1.5">
             <i className="size-2 rounded-full bg-brand" />
-            {now ? new Date(now).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
+            {now ? new Date(now).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—"}
             <span className="text-muted">· updates every {REFRESH_MS / 1000}s</span>
             {/* Time until the next refresh: full right after a load, draining to empty. */}
             {loadedAt > 0 && (
@@ -227,9 +227,8 @@ function StarBoardRow({ r }: { r: StarRow }) {
       <PriceCell px={r.mark_px} prev={r.prev_day_px} />
       <C col="status">
         <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
-          <span className="font-bold whitespace-nowrap text-violet-fg">★ TOP TRADER</span>{" "}
-          <span className={`text-[11px] font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span>
-          <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
+          <span className="block font-bold whitespace-nowrap text-violet-fg">★ TOP TRADER</span>
+          <span className="block text-[11px] text-muted"><span className={`font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span> · score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
           {entry && <span className="block text-[11px] text-muted md:hidden">@ {price(entry)}</span>}
         </div>
       </C>
@@ -285,7 +284,7 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
 
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
-      <TimeCell t={started} title={kind === "closed" && r.closed_at ? `Entered ${new Date(started ?? 0).toLocaleString()} · closed ${new Date(r.closed_at).toLocaleString()}` : undefined} />
+      <TimeCell t={started} title={kind === "closed" && r.closed_at ? `Entered ${new Date(started ?? 0).toLocaleString("en-US")} · closed ${new Date(r.closed_at).toLocaleString("en-US")}` : undefined} />
       <C col="symbol">
         <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
       </C>
