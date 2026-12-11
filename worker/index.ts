@@ -4,7 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { closeAllNow, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { clearClosedOnce, closeAllNow, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
@@ -53,6 +53,7 @@ const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const db = openDb();
 ensureScoreTables(db);
 resetAlertsOnce(db, (...a: unknown[]) => console.log(...a));
+clearClosedOnce(db, (...a: unknown[]) => console.log(...a));
 ensureTrustTables(db);
 ensureFreshColumns(db);
 ensureExitShadow(db);

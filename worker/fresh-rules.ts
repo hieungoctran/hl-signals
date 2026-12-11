@@ -167,6 +167,30 @@ export function resetAlertsOnce(db: DatabaseSync, log: (...a: unknown[]) => void
   log("alerts reset: setups, star watch and opened_at cleared");
 }
 
+/**
+ * Dec 11, 2026, once: the closed Alerts trades are removed from the record, except the latest DELL Short. Open trades
+ * stay. Each removed trade leaves its coin, rule, entry and close times in alerts_closes, so the 12h wait and the
+ * re-entry rule (3 new positions after a close) still see it: removing the record changes nothing about what enters next.
+ */
+export function clearClosedOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
+  const KEY = "alerts_history_cleared_2026_12_11";
+  db.exec(`CREATE TABLE IF NOT EXISTS alerts_closes (params_id TEXT NOT NULL, coin TEXT NOT NULL, entry_at INTEGER,
+    closed_at INTEGER, outcome TEXT)`);
+  db.exec("CREATE INDEX IF NOT EXISTS alerts_closes_coin ON alerts_closes(coin, closed_at)");
+  if (db.prepare("SELECT 1 FROM meta WHERE key=?").get(KEY)) return;
+  const keep = (db.prepare(`SELECT id FROM setups WHERE coin LIKE '%DELL' AND side < 0 AND state = 'closed'
+    AND params_id LIKE 'fresh:%' ORDER BY entry_at DESC LIMIT 1`).get() as { id: number } | undefined)?.id ?? -1;
+  db.exec("BEGIN");
+  try {
+    const sel = "FROM setups WHERE state = 'closed' AND params_id LIKE 'fresh:%' AND id != ?";
+    db.prepare(`INSERT INTO alerts_closes SELECT params_id, coin, entry_at, closed_at, outcome ${sel}`).run(keep);
+    const n = db.prepare(`DELETE ${sel}`).run(keep).changes;
+    db.prepare("INSERT INTO meta(key,value) VALUES(?,?)").run(KEY, String(Date.now()));
+    db.exec("COMMIT");
+    log(`alerts history cleared: ${n} closed trades removed, kept #${keep} (DELL Short)`);
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
 /** Daily volatility from the 15-minute price history of the last 24h (same scaling as the setups). */
 export function dailyVol(pts: { ts: number; px: number }[], now: number): number | null {
   if (pts.length < 24) return null;
@@ -222,6 +246,10 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       AND ((entry_at >= ? AND (outcome IS NULL OR outcome NOT IN ('basket_tp', 'manual_close'))) OR (state = 'watching' AND COALESCE(ctx, '') NOT LIKE '%${WATCH_ONLY}%')
         OR (state = 'dropped' AND outcome NOT IN ('dip_off', 'watch_end') AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'alerts_closes'").get())
+    for (const r of db.prepare(`SELECT DISTINCT params_id, coin FROM alerts_closes WHERE entry_at >= ?
+        AND (outcome IS NULL OR outcome NOT IN ('basket_tp', 'manual_close'))`).all(now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[])
+      openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
   // One open trade per coin, whichever rule holds it.
   // Only the shown rules count: the hidden star rule and older study rows (setup:*) are not Alerts trades.
@@ -229,8 +257,12 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const coinTaken = db.prepare(`SELECT 1 FROM setups WHERE coin = ? AND state = 'entry' AND params_id != ?
     AND params_id IN (${shownIds.map(() => "?").join(",")}) LIMIT 1`);
   // Last close on the coin by any shown rule (a v1 trade closed by the basket counts for v2 too).
-  const lastClose = db.prepare(`SELECT MAX(closed_at) t FROM setups WHERE coin = ? AND state = 'closed'
-    AND params_id IN (${shownIds.map(() => "?").join(",")})`);
+  // Closed trades removed from the record (alerts_closes) still count for the re-entry rule and the 12h wait.
+  const hasCloses = !!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'alerts_closes'").get();
+  const inShown = `params_id IN (${shownIds.map(() => "?").join(",")})`;
+  const lastCloseQ = db.prepare(`SELECT MAX(t) t FROM (SELECT closed_at t FROM setups WHERE coin = ? AND state = 'closed' AND ${inShown}
+    ${hasCloses ? `UNION ALL SELECT closed_at FROM alerts_closes WHERE coin = ? AND ${inShown}` : ""})`);
+  const lastClose = { get: (coin: string, ...ids: string[]) => lastCloseQ.get(...(hasCloses ? [coin, ...ids, coin, ...ids] : [coin, ...ids])) };
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
