@@ -15,6 +15,9 @@ import { marketOf, type Market } from "./signals.ts";
 
 const HOUR = 3_600_000;
 const COOLDOWN_H = 12;
+/** After a trade on a coin closes (basket take-profit included), the rule enters it again only on a new signal:
+ * at least this many positions on its side opened after the close. A signal still standing from before does not count. */
+export const REENTRY_NEW = 3;
 /** Basket take-profit: when the open Alerts trades add up to this many R, all of them are closed at market.
  * 0 = off: each trade runs to its own exit (off on Dec 11, 2026 to test closing trades one by one; back on at 3 the same day). */
 export const BASKET_R = 3;
@@ -171,6 +174,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         OR (state = 'dropped' AND outcome NOT IN ('dip_off', 'watch_end') AND closed_at >= ?))`)
     .all(...ids, now - COOLDOWN_H * HOUR, now - COOLDOWN_H * HOUR) as { params_id: string; coin: string }[]) openKey.add(`${r.params_id}|${r.coin}`);
   const histStmt = db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts");
+  const lastClose = db.prepare("SELECT MAX(closed_at) t FROM setups WHERE params_id = ? AND coin = ? AND state = 'closed'");
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome=?, ret=? WHERE id=?");
   // crowd = traders counted, adders = fresh positions agreeing, underwater/cutters unused by these rules.
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
@@ -290,6 +294,9 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           continue;
         }
         if (openKey.has(key)) continue;
+        // Re-entry needs a new signal: REENTRY_NEW positions on our side opened since the last close on this coin.
+        const closedAt = (lastClose.get(rule.id, coin) as { t: number | null } | undefined)?.t;
+        if (closedAt && list.filter((q) => sgn(q.szi) === side && q.opened_at && q.opened_at > closedAt).length < REENTRY_NEW) continue;
         if (!vol) continue;
         const ctx = JSON.stringify(entryContext(db, coin, now, vol, counted, bias, fresh));
         if (rule.dip) {
