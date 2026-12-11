@@ -1,7 +1,7 @@
 "use client";
 import { Children, useState } from "react";
 import { useLive } from "@/components/live";
-import { Notice, Panel, Td, Th } from "@/components/ui";
+import { Notice, Panel } from "@/components/ui";
 import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
@@ -11,6 +11,7 @@ import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 import { UpgradeButton, type Gate } from "@/components/premium";
+import { BOARD_COLS, BoardCols, BoardHead, C, PriceCell, TimeCell } from "./board";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; stars?: StarRow[]; gate?: Gate };
 
@@ -101,8 +102,8 @@ export function AlertsView() {
       <div className="space-y-6">
         {watched.length > 0 && (
           <BoardSection label="Your watchlist" n={watched.length}>
-            {watched.map((coin, i) => (
-              <WatchRow key={coin} n={i + 1} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
+            {watched.map((coin) => (
+              <WatchRow key={coin} coin={coin} c={coins.get(coin)} setup={setupOf(coin)} onRemove={() => watch.remove(coin)} />
             ))}
           </BoardSection>
         )}
@@ -110,17 +111,17 @@ export function AlertsView() {
           after={open.length > 0 || lockedOpen > 0
             ? <>{open.length > 0 && <TotalRow rows={open} />}{lockedOpen > 0 && <LockedRow n={lockedOpen} />}</> : null}>
           {open.length === 0 && !lockedOpen && <EmptyRow text={full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
-          {open.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="open" full={full} />)}
+          {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
         </BoardSection>
         <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
           after={lockedWatch > 0 ? <LockedRow n={lockedWatch} what="on watch" /> : null}>
           {watching.length + stars.length === 0 && !lockedWatch && <EmptyRow text="Nothing on watch." />}
-          {watching.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="watch" full={full} />)}
-          {stars.map((r, i) => <StarBoardRow key={`${r.coin}|${r.side}`} n={watching.length + i + 1} r={r} />)}
+          {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
+          {stars.map((r) => <StarBoardRow key={`${r.coin}|${r.side}`} r={r} />)}
         </BoardSection>
         <BoardSection label="Closed" hint="last 24h" n={closed.length}>
           {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
-          {closed.map((r, i) => <BoardRow key={r.id} n={i + 1} r={r} kind="closed" full={full} />)}
+          {closed.map((r) => <BoardRow key={r.id} r={r} kind="closed" full={full} />)}
         </BoardSection>
       </div>
 
@@ -130,20 +131,11 @@ export function AlertsView() {
 }
 
 /** Column widths shared by the header and every section's table, so they line up. */
-function BoardCols() {
-  return (
-    <colgroup>
-      <col className="w-10" /><col className="w-[200px] sm:w-[230px]" /><col className="w-[100px]" /><col className="w-[84px]" /><col className="w-[180px]" />
-      <col className="w-[112px]" /><col className="w-[108px]" /><col className="w-[108px]" /><col className="w-[60px]" /><col className="w-[90px]" /><col />
-    </colgroup>
-  );
-}
-
 /** Rows per page in each section of the board. */
 const SECTION_ROWS = 10;
 
 /** A section of the board, as a card: title and count, then its rows SECTION_ROWS at a time, with pages below.
- * The table scrolls sideways on narrow screens with # and Symbol held in place; `after` (totals, the Premium row)
+ * The table always fits the card (narrow screens drop columns, see ./board); `after` (totals, the Premium row)
  * sits under the rows on every page. */
 function BoardSection({ label, hint, n, children, after }: {
   label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode;
@@ -154,15 +146,11 @@ function BoardSection({ label, hint, n, children, after }: {
   const pg = Math.min(page, pages - 1);
   return (
     <Panel brand title={<>{label} <span className="font-normal text-white/80">· {n}{hint ? ` · ${hint}` : ""}</span></>}>
-      <div className="overflow-x-auto">
-        <table className="board-sticky w-full min-w-[1150px] table-fixed text-sm sm:min-w-[1180px]">
+      {/* Wide screens: fixed columns that fit the card. Phones: columns size to their content, sideways scroll if needed. */}
+      <div className="overflow-x-auto lg:overflow-visible">
+        <table className="w-full table-auto text-sm lg:table-fixed">
           <BoardCols />
-          <thead>
-            <tr className="border-b border-line">
-              <Th>#</Th><Th left>Symbol</Th><Th>Price</Th><Th>24h %</Th><Th left>Status</Th>
-              <Th>Entry</Th><Th>Stop</Th><Th>Target</Th><Th>R:R</Th><Th>Profit %</Th><Th left>Risk Management</Th>
-            </tr>
-          </thead>
+          <BoardHead />
           <tbody>{rows.slice(pg * SECTION_ROWS, (pg + 1) * SECTION_ROWS)}</tbody>
           {after && <tfoot>{after}</tfoot>}
         </table>
@@ -184,8 +172,8 @@ function BoardSection({ label, hint, n, children, after }: {
 function LockedRow({ n, what }: { n: number; what?: string }) {
   return (
     <tr className="border-t border-line bg-brand-soft/30">
-      <td colSpan={11} className="px-4 py-3">
-        <div className="board-fit flex flex-col items-center gap-2 text-center text-sm">
+      <td colSpan={BOARD_COLS} className="px-4 py-3">
+        <div className="flex flex-col items-center gap-2 text-center text-sm">
           <span className="font-semibold">🔒 {what ? `${n} more ${what}` : `${n} more entry signal${n === 1 ? "" : "s"}`}</span>
           <UpgradeButton className="mt-1" />
         </div>
@@ -207,54 +195,55 @@ function TotalRow({ rows }: { rows: SetupRow[] }) {
   const cls = (x: number) => (x >= 0 ? "text-long" : "text-short");
   return (
     <tr className="border-t-2 border-line bg-surface-2 font-semibold">
-      <td className="px-2 py-2.5" />
-      <td className="px-3 py-2.5 text-left text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</td>
-      <td /><td /><td /><td /><td /><td /><td />
-      <Td><span className={cls(pctSum)} title="Sum of each open trade's profit %">{pct(pctSum, 1)}</span></Td>
-      <td className="num px-3 py-2.5 text-left whitespace-nowrap">
+      <C col="time" />
+      <C col="symbol" className="text-[11px] uppercase tracking-wide text-muted">Total · {rows.length} open</C>
+      <C col="price" /><C col="status" /><C col="entry" /><C col="stop" /><C col="target" /><C col="rr" />
+      <C col="profit" className="leading-tight">
+        <span className={cls(pctSum)} title="Sum of each open trade's profit %">{pct(pctSum, 1)}</span>
+        <span className={`block text-[11px] xl:hidden ${cls(rSum)}`}>{rSum >= 0 ? "+" : ""}{rSum.toFixed(2)}R</span>
+      </C>
+      <C col="risk">
         <span className={cls(rSum)} title="Sum of each open trade's profit in R">{rSum >= 0 ? "+" : ""}{rSum.toFixed(2)}R</span>
-      </td>
+      </C>
     </tr>
   );
 }
 
 function EmptyRow({ text }: { text: string }) {
-  return <tr className="border-t border-line"><td colSpan={11} className="px-4 py-3 text-xs text-muted"><div className="board-fit text-center">{text}</div></td></tr>;
+  return <tr className="border-t border-line"><td colSpan={BOARD_COLS} className="px-4 py-3 text-xs text-muted"><div className="text-center">{text}</div></td></tr>;
 }
 
 /** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */
-function StarBoardRow({ n, r }: { n: number; r: StarRow }) {
+function StarBoardRow({ r }: { r: StarRow }) {
   const long = r.side > 0;
-  const day = r.mark_px && r.prev_day_px ? r.mark_px / r.prev_day_px - 1 : null;
   const entry = r.entry_px ?? r.px;
   const profit = entry && r.mark_px ? r.side * (r.mark_px / entry - 1) : null;
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
-      <td className="w-8 px-2 py-2.5 text-right font-mono text-[11px] text-muted tabular-nums">{n}</td>
-      <Td>
-        <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
-      </Td>
-      <Td>{price(r.mark_px)}</Td>
-      <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
-      <Td>
+      <TimeCell t={r.at} title="When the top trader opened it" />
+      <C col="symbol">
+        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
+      </C>
+      <PriceCell px={r.mark_px} prev={r.prev_day_px} />
+      <C col="status">
         <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
-          <span className="font-bold text-violet-fg">★ TOP TRADER</span>{" "}
+          <span className="font-bold whitespace-nowrap text-violet-fg">★ TOP TRADER</span>{" "}
           <span className={`text-[11px] font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span>
           <span className="block text-[11px] text-muted">score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
+          {entry && <span className="block text-[11px] text-muted md:hidden">@ {price(entry)}</span>}
         </div>
-      </Td>
-      <Td>{entry ? <span className="rounded-md border border-violet-fg/40 px-1.5 py-0.5 font-semibold" title="The top trader's own average entry price">{price(entry)}</span> : "—"}</Td>
-      <Td muted>—</Td><Td muted>—</Td><Td muted>—</Td>
-      <Td><span className={profit === null ? "text-muted" : profit >= 0 ? "text-long" : "text-short"} title="The top trader's profit since their entry">{pct(profit, 1)}</span></Td>
-      <td className="px-3 py-2.5 text-left text-muted">—</td>
+      </C>
+      <C col="entry">{entry ? <span className="rounded-md border border-violet-fg/40 px-1.5 py-0.5 font-semibold" title="The top trader's own average entry price">{price(entry)}</span> : "—"}</C>
+      <C col="stop" muted>—</C><C col="target" muted>—</C><C col="rr" muted>—</C>
+      <C col="profit"><span className={profit === null ? "text-muted" : profit >= 0 ? "text-long" : "text-short"} title="The top trader's profit since their entry">{pct(profit, 1)}</span></C>
+      <C col="risk" muted>—</C>
     </tr>
   );
 }
 
-function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
+function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
   const long = r.side > 0;
   const px = r.mark_px;
-  const day = px && r.prev_day_px ? px / r.prev_day_px - 1 : null;
   const profit = kind === "open" && px && r.entry ? r.side * (px / r.entry - 1) : kind === "closed" ? r.ret : null;
   const sideText = long ? "LONG" : "SHORT";
   const sideCls = long ? "text-long" : "text-short";
@@ -279,41 +268,44 @@ function BoardRow({ n, r, kind, full }: { n: number; r: SetupRow; kind: "open" |
       : <span className="font-semibold italic text-muted">WAIT</span>;
   } else {
     const c = CLOSED[r.outcome ?? ""] ?? { label: (r.outcome ?? "CLOSED").toUpperCase(), cls: "text-muted" };
-    status = <><span className={`font-bold ${c.cls}`}>{c.label}</span> <span className="text-[11px] text-muted">{sideText}</span></>;
+    status = <><span className={`font-bold whitespace-nowrap ${c.cls}`}>{c.label}</span> <span className="text-[11px] text-muted">{sideText}</span></>;
   }
+
+  // Levels this row shows: the wait price for a dip wait; entry, stop and target otherwise (watch-only rows included).
+  const waitRow = kind === "watch" && !watchOnly;
+  const entryCell = waitRow
+    ? (r.entry_lo ? <span title="Wait price: entry when the price gets here">{price(r.entry_lo)}</span>
+      : r.params_id.startsWith("fresh:") ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>)
+    : <EntryPx v={r.entry} />;
+  const shownEntry = waitRow ? r.entry_lo : r.entry;
+  const risk = kind !== "open" ? null
+    : !full ? <a href="/pricing" title="Premium tells you when to move the stop and take profit" className="text-xs text-muted hover:text-brand">🔒 Premium</a>
+    : r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} /> : null;
+  const started = kind === "watch" ? r.watch_at : r.entry_at;
 
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
-      <td className="w-8 px-2 py-2.5 text-right font-mono text-[11px] text-muted tabular-nums">{n}</td>
-      <Td>
-        <span className="flex items-center gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
-      </Td>
-      <Td>{price(px)}</Td>
-      <Td><span className={day === null ? "text-muted" : day >= 0 ? "text-long" : "text-short"}>{pct(day, 2)}</span></Td>
-      <Td>
-        <div className="text-left">
-          <div className="text-[13px]">{status}</div>
+      <TimeCell t={started} title={kind === "closed" && r.closed_at ? `Entered ${new Date(started ?? 0).toLocaleString()} · closed ${new Date(r.closed_at).toLocaleString()}` : undefined} />
+      <C col="symbol">
+        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
+      </C>
+      <PriceCell px={px} prev={r.prev_day_px} />
+      <C col="status">
+        <div className="text-left text-[13px]">
+          {status}
+          {shownEntry ? <span className="block text-[11px] text-muted md:hidden">@ {price(shownEntry)}</span> : null}
         </div>
-      </Td>
-      {kind === "watch" && !watchOnly ? <>
-        <Td>{r.entry_lo ? <span title="Wait price: entry when the price gets here">{price(r.entry_lo)}</span>
-          : r.params_id.startsWith("fresh:") && !watchOnly ? <span className="text-xs text-muted">🔒</span> : <span className="text-muted">—</span>}</Td>
-        <Td muted>—</Td><Td muted>—</Td></> : <>
-        <Td><EntryPx v={r.entry} /></Td>
-        <Td><span className="text-short">{price(r.stop)}</span></Td>
-        <Td><span className="text-long">{price(r.target)}</span></Td>
-      </>}
-      <Td muted={(kind === "watch" && !watchOnly) || !r.rr}>{(kind === "watch" && !watchOnly) || !r.rr ? "—" : r.rr.toFixed(1)}</Td>
-      <Td>
+      </C>
+      <C col="entry">{entryCell}</C>
+      <C col="stop">{waitRow ? <span className="text-muted">—</span> : <span className="text-short">{price(r.stop)}</span>}</C>
+      <C col="target">{waitRow ? <span className="text-muted">—</span> : <span className="text-long">{price(r.target)}</span>}</C>
+      <C col="rr" muted={waitRow || !r.rr}>{waitRow || !r.rr ? "—" : r.rr.toFixed(1)}</C>
+      <C col="profit" className="leading-tight">
         {profit === null || profit === undefined ? <span className="text-muted">—</span>
           : <span className={`font-semibold ${profit >= 0 ? "text-long" : "text-short"}`}>{pct(profit)}</span>}
-      </Td>
-      <td className="px-3 py-2.5 whitespace-nowrap">
-        {kind !== "open" ? <span className="text-muted">—</span>
-          : !full ? <a href="/pricing" title="Premium tells you when to move the stop and take profit" className="text-xs text-muted hover:text-brand">🔒 Premium</a>
-          : r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} />
-          : <span className="text-muted">—</span>}
-      </td>
+        {risk && <span className="mt-1 flex justify-end xl:hidden">{risk}</span>}
+      </C>
+      <C col="risk">{risk ?? <span className="text-muted">—</span>}</C>
     </tr>
   );
 }
