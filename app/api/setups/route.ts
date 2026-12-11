@@ -10,9 +10,12 @@ import { getSetups } from "@/lib/queries";
 export async function GET() {
   await connection();
   const { user, tier, full } = await viewer();
-  const data = getSetups();
-  if (!data) return Response.json({ error: "not ready" }, { status: 503 });
-  if (full) return Response.json({ ...data, gate: { tier, full, locked: {}, admin: isAdmin(user) } satisfies Gate });
+  const got = getSetups();
+  if (!got) return Response.json({ error: "not ready" }, { status: 503 });
+  // The ★ traders' wallets are for admins only (to open the trader); everyone else gets the rows without them.
+  const admin = isAdmin(user);
+  const data = admin ? got : { ...got, stars: (got.stars ?? []).map((r) => ({ ...r, addresses: undefined })) };
+  if (full) return Response.json({ ...data, gate: { tier, full, locked: {}, admin } satisfies Gate });
 
   // Profit now, for a row with a price to measure from (null when there is none).
   const gain = (side: number, from: number | null | undefined, px: number | null | undefined) => (from && px ? side * (px / from - 1) : null);
@@ -54,6 +57,6 @@ export async function GET() {
     watching: data.watching.filter((r) => kept.has(`${r.coin}|${r.side}`))
       .sort((a, b) => (rank.get(`${a.coin}|${a.side}`) ?? 0) - (rank.get(`${b.coin}|${b.side}`) ?? 0)).map((r) => (r.params_id.startsWith("fresh:")
       ? { ...r, entry_lo: null, entry_hi: null, crowd_entry: null, entry: null, stop: null, target: null, stop0: null } : r)),
-    gate: { tier, full, locked: { open: hidden, watch: lockedWatch } } satisfies Gate,
+    gate: { tier, full, locked: { open: hidden, watch: lockedWatch }, admin } satisfies Gate,
   });
 }

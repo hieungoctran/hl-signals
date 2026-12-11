@@ -126,7 +126,7 @@ export function AlertsView() {
           {watching.length + stars.length === 0 && !lockedWatch && <EmptyRow text="Nothing on watch." />}
           {sortByProfit([
             ...watching.map((r) => ({ g: watchProfit(r), node: <BoardRow key={r.id} r={r} kind="watch" full={full} /> })),
-            ...stars.map((r) => ({ g: starProfit(r), node: <StarBoardRow key={`${r.coin}|${r.side}`} r={r} /> })),
+            ...stars.map((r) => ({ g: starProfit(r), node: <StarBoardRow key={`${r.coin}|${r.side}`} r={r} admin={!!data.gate?.admin} /> })),
           ], watchSort)}
         </BoardSection>
         <BoardSection label="Closed" hint="last 24h" n={closed.length}>
@@ -259,8 +259,11 @@ function sortByProfit(rows: { g: number | null; node: React.ReactNode }[], dir: 
 }
 
 /** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */
-function StarBoardRow({ r }: { r: StarRow }) {
+function StarBoardRow({ r, admin }: { r: StarRow; admin: boolean }) {
   const long = r.side > 0;
+  // Admin: the label opens the best-scored trader's page; with several, the others are linked under it.
+  const wallets = admin && r.addresses ? r.addresses.split(",") : [];
+  const label = `★ ${r.traders > 1 ? `${r.traders} TOP TRADERS` : "TOP TRADER"}`;
   const entry = r.entry_px ?? r.px;
   const profit = starProfit(r);
   return (
@@ -273,8 +276,12 @@ function StarBoardRow({ r }: { r: StarRow }) {
       <C col="status">
         <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.traders > 1 ? ` · best score ${Math.round(r.score * 100)}` : ""}${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
           {/* Several 90+ traders on the same side: the count goes in the label; the score shown is the best of them (the tooltip says so). */}
-          <span className="block font-bold whitespace-nowrap text-violet-fg">★ {r.traders > 1 ? `${r.traders} TOP TRADERS` : "TOP TRADER"}</span>
+          {wallets.length
+            ? <a href={`/app/trader/${wallets[0]}`} className="block font-bold whitespace-nowrap text-violet-fg underline decoration-dotted underline-offset-2 hover:decoration-solid" title={`Open trader ${wallets[0]}`}>{label}</a>
+            : <span className="block font-bold whitespace-nowrap text-violet-fg">{label}</span>}
           <span className="block text-[11px] text-muted"><span className={`font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span> · score {Math.round(r.score * 100)}</span>
+          {wallets.length > 1 && <span className="block text-[11px] whitespace-nowrap text-muted">also {wallets.slice(1).map((a, i) => (
+            <a key={a} href={`/app/trader/${a}`} className="text-violet-fg hover:underline" title={`Open trader ${a}`}>{i ? ", " : ""}{a.slice(0, 6)}…</a>))}</span>}
           {entry && <span className="block text-[11px] text-muted md:hidden">@ {price(entry)}</span>}
         </div>
       </C>

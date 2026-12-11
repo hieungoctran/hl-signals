@@ -330,13 +330,17 @@ const LIVE_SETUP_IDS = FRESH_RULES.map((r) => r.id);
 /** A coin a 90+ trader just opened: on the Alerts watch list for up to a day. One row per coin and side. */
 export type StarRow = { coin: string; side: number; traders: number; score: number; at: number; px: number | null; trust: number | null; trust_n: number | null;
   /** The star traders' own average entry price (size-weighted), from their live positions. */
-  entry_px: number | null; mark_px: number | null; prev_day_px: number | null };
+  entry_px: number | null; mark_px: number | null; prev_day_px: number | null;
+  /** The star traders' wallets, best score first, comma-separated. Admin only: the API drops it for everyone else. */
+  addresses?: string | null };
 
 function getStars(): StarRow[] {
   const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'star_watch'");
   if (!has?.n) return [];
   return all<StarRow>(`SELECT w.coin, w.side, COUNT(DISTINCT w.address) traders, MAX(w.score) score, MIN(w.at) at, MAX(t.trust) trust, MAX(t.trust_n) trust_n,
-      MIN(w.px) px, SUM(p.entry_px * ABS(p.szi)) / NULLIF(SUM(ABS(p.szi)), 0) entry_px, pr.mark_px, pr.prev_day_px
+      MIN(w.px) px, SUM(p.entry_px * ABS(p.szi)) / NULLIF(SUM(ABS(p.szi)), 0) entry_px, pr.mark_px, pr.prev_day_px,
+      (SELECT GROUP_CONCAT(address) FROM (SELECT w2.address FROM star_watch w2 WHERE w2.coin = w.coin AND w2.side = w.side
+        AND w2.ended_at IS NULL GROUP BY w2.address ORDER BY MAX(w2.score) DESC)) addresses
     FROM star_watch w LEFT JOIN prices pr ON pr.coin = w.coin LEFT JOIN traders t ON t.address = w.address
     LEFT JOIN positions p ON p.address = w.address AND p.coin = w.coin AND p.szi * w.side > 0 AND p.entry_px > 0
     WHERE w.ended_at IS NULL GROUP BY w.coin, w.side ORDER BY MAX(w.at) DESC`);
