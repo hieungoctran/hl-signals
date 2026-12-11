@@ -26,12 +26,25 @@ const LABEL: Record<Col, string> = {
   time: "Time", symbol: "Symbol", price: "Price", status: "Status", entry: "Entry", stop: "Stop", target: "Target",
   rr: "R:R", profit: "Profit", risk: "Risk Management",
 };
-export function BoardHead() {
+/** Sorting by Profit: off (the section's own order), best first, worst first. */
+export type ProfitSort = "off" | "desc" | "asc";
+export const nextSort = (s: ProfitSort): ProfitSort => (s === "off" ? "desc" : s === "desc" ? "asc" : "off");
+
+/** Column headers; with `sort`, the Profit header is a button that cycles best first → worst first → off. */
+export function BoardHead({ sort }: { sort?: { dir: ProfitSort; onToggle: () => void } } = {}) {
   return (
     <thead>
       <tr className="border-b border-line">
         {(Object.keys(SHOW) as Col[]).map((c) => (
-          <th key={c} className={`${SHOW[c]} ${WIDTH[c]} bg-surface-2 px-2 py-2.5 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap sm:px-3 ${LEFT[c] ? "text-left" : "text-right"}`}>{LABEL[c]}</th>
+          <th key={c} aria-sort={c === "profit" && sort ? (sort.dir === "desc" ? "descending" : sort.dir === "asc" ? "ascending" : "none") : undefined}
+            className={`${SHOW[c]} ${WIDTH[c]} bg-surface-2 px-2 py-2.5 text-[11px] font-semibold uppercase tracking-wide whitespace-nowrap sm:px-3 ${LEFT[c] ? "text-left" : "text-right"}`}>
+            {c === "profit" && sort
+              ? <button type="button" onClick={sort.onToggle} title="Sort by profit: best first, worst first, off"
+                  className={`inline-flex items-center gap-1 uppercase tracking-wide hover:text-brand ${sort.dir !== "off" ? "text-brand" : ""}`}>
+                  {LABEL[c]}<span aria-hidden>{sort.dir === "desc" ? "↓" : sort.dir === "asc" ? "↑" : "↕"}</span>
+                </button>
+              : LABEL[c]}
+          </th>
         ))}
       </tr>
     </thead>

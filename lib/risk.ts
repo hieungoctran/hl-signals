@@ -36,3 +36,30 @@ export function riskAdvice(side: number, entry: number, stop: number, target: nu
   return { r, tone: "hold", action: "Hold",
     detail: `Still inside the plan. Keep the stop at ${price(stop)} and the target at ${price(target)}.` };
 }
+
+/**
+ * A crypto ladder trade (fresh:crypto): the worker moves the stop itself from the best price reached
+ * (+1R → stop +0.5R, then up 0.5R for every 0.5R), so show the stop it holds now, not generic advice.
+ * R is measured from the first stop (stop0); stop is the one in force.
+ */
+export function ladderAdvice(side: number, entry: number, stop0: number, stop: number, px: number): RiskAdvice | null {
+  const risk = Math.abs(entry - stop0);
+  if (!risk || !px) return null;
+  const r = Math.round(((side * (px - entry)) / risk) * 10) / 10;
+  const stopR = Math.round(((side * (stop - entry)) / risk) * 10) / 10;
+  const sl = `${stopR >= 0 ? "+" : ""}${stopR.toFixed(1)}R`;
+  if (stopR > 0) {
+    return { r, tone: "profit", action: `SL ${sl} · ladder`,
+      detail: `The stop has moved up to ${sl} (${price(stop)}): this trade can no longer lose. It moves up another 0.5R for every 0.5R the price gains; there is no fixed target.` };
+  }
+  if (stopR === 0) {
+    return { r, tone: "protect", action: "SL BE · ladder",
+      detail: `The stop is at entry (${price(stop)}). It moves up 0.5R for every 0.5R the price gains.` };
+  }
+  if (r <= -0.75) {
+    return { r, tone: "danger", action: "Near stop · don't add",
+      detail: `Price is close to the stop ${price(stop)}. Keep the stop where it is: don't widen it and don't average down.` };
+  }
+  return { r, tone: "hold", action: "Hold",
+    detail: `Stop at ${price(stop)} (−1R). At +1R it moves to +0.5R and locks profit from there; there is no fixed target.` };
+}

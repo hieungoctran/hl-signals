@@ -6,12 +6,12 @@ import { NotifyButton } from "@/components/setup-alerts";
 import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
-import { riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
+import { ladderAdvice, riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
 import { RowTradeButton } from "@/components/trade-button";
 import { group, minute } from "./shared";
 import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } from "./watchlist";
 import { UpgradeButton, type Gate } from "@/components/premium";
-import { BOARD_COLS, BoardCols, BoardHead, C, PriceCell, TimeCell } from "./board";
+import { BOARD_COLS, BoardCols, BoardHead, C, nextSort, PriceCell, TimeCell, type ProfitSort } from "./board";
 
 type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; stars?: StarRow[]; gate?: Gate };
 
@@ -36,6 +36,7 @@ export function AlertsView() {
   const { data, error, now, loadedAt } = useLive<Data>("/api/setups", REFRESH_MS);
   const coins = useAllCoins();
   const watch = useWatchlist();
+  const [watchSort, setWatchSort] = useState<ProfitSort>("off");
   if (error && !data) return <Notice>Can&apos;t load alerts: {error}</Notice>;
   if (!data) return <Notice>Loading…</Notice>;
 
@@ -116,11 +117,14 @@ export function AlertsView() {
           {open.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
         </BoardSection>
         <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
+          sort={{ dir: watchSort, onToggle: () => setWatchSort(nextSort) }}
           hint={lockedWatch > 0 ? `showing the ${watching.length + stars.length} best-performing` : undefined}
           after={lockedWatch > 0 ? <LockedRow n={lockedWatch} what="on watch" /> : null}>
           {watching.length + stars.length === 0 && !lockedWatch && <EmptyRow text="Nothing on watch." />}
-          {watching.map((r) => <BoardRow key={r.id} r={r} kind="watch" full={full} />)}
-          {stars.map((r) => <StarBoardRow key={`${r.coin}|${r.side}`} r={r} />)}
+          {sortByProfit([
+            ...watching.map((r) => ({ g: watchProfit(r), node: <BoardRow key={r.id} r={r} kind="watch" full={full} /> })),
+            ...stars.map((r) => ({ g: starProfit(r), node: <StarBoardRow key={`${r.coin}|${r.side}`} r={r} /> })),
+          ], watchSort)}
         </BoardSection>
         <BoardSection label="Closed" hint="last 24h" n={closed.length}>
           {closed.length === 0 && <EmptyRow text="Nothing closed in the last 24 hours." />}
@@ -140,8 +144,9 @@ const SECTION_ROWS = 10;
 /** A section of the board, as a card: title and count, then its rows SECTION_ROWS at a time, with pages below.
  * The table always fits the card (narrow screens drop columns, see ./board); `after` (totals, the Premium row)
  * sits under the rows on every page. */
-function BoardSection({ label, hint, n, children, after }: {
+function BoardSection({ label, hint, n, children, after, sort }: {
   label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode;
+  sort?: { dir: ProfitSort; onToggle: () => void };
 }) {
   const [page, setPage] = useState(0);
   const rows = Children.toArray(children);
@@ -153,7 +158,7 @@ function BoardSection({ label, hint, n, children, after }: {
       <div className="overflow-x-auto lg:overflow-visible">
         <table className="w-full table-auto text-sm lg:table-fixed">
           <BoardCols />
-          <BoardHead />
+          <BoardHead sort={sort} />
           <tbody>{rows.slice(pg * SECTION_ROWS, (pg + 1) * SECTION_ROWS)}</tbody>
           {after && <tfoot>{after}</tfoot>}
         </table>
@@ -216,11 +221,26 @@ function EmptyRow({ text }: { text: string }) {
   return <tr className="border-t border-line"><td colSpan={BOARD_COLS} className="px-4 py-3 text-xs text-muted"><div className="text-center">{text}</div></td></tr>;
 }
 
+/** Profit of a watch row since the price it went on watch at (watch-only rows carry one; a dip wait does not). */
+const watchProfit = (r: SetupRow) =>
+  r.ctx?.includes('"watchOnly":true') && r.entry && r.mark_px ? r.side * (r.mark_px / r.entry - 1) : null;
+/** The top trader's profit since their entry. */
+const starProfit = (r: StarRow) => {
+  const entry = r.entry_px ?? r.px;
+  return entry && r.mark_px ? r.side * (r.mark_px / entry - 1) : null;
+};
+/** Rows in the section's own order, or by profit (rows without one last either way). */
+function sortByProfit(rows: { g: number | null; node: React.ReactNode }[], dir: ProfitSort) {
+  if (dir === "off") return rows.map((x) => x.node);
+  const k = dir === "desc" ? -1 : 1;
+  return [...rows].sort((a, b) => (a.g === null ? 1 : b.g === null ? -1 : k * (a.g - b.g))).map((x) => x.node);
+}
+
 /** Watching because a trader scoring 90+ just opened it (not a defended-dip setup: no levels yet). */
 function StarBoardRow({ r }: { r: StarRow }) {
   const long = r.side > 0;
   const entry = r.entry_px ?? r.px;
-  const profit = entry && r.mark_px ? r.side * (r.mark_px / entry - 1) : null;
+  const profit = starProfit(r);
   return (
     <tr className="group border-t border-line hover:bg-surface-2/60">
       <TimeCell t={r.at} title="When the top trader opened it" />
@@ -246,7 +266,7 @@ function StarBoardRow({ r }: { r: StarRow }) {
 function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
   const long = r.side > 0;
   const px = r.mark_px;
-  const profit = kind === "open" && px && r.entry ? r.side * (px / r.entry - 1) : kind === "closed" ? r.ret : null;
+  const profit = kind === "open" && px && r.entry ? r.side * (px / r.entry - 1) : kind === "closed" ? r.ret : kind === "watch" ? watchProfit(r) : null;
   const sideText = long ? "LONG" : "SHORT";
   const sideCls = long ? "text-long" : "text-short";
 
@@ -282,7 +302,10 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
   const shownEntry = waitRow ? r.entry_lo : r.entry;
   const risk = kind !== "open" ? null
     : !full ? <a href="/pricing" title="Premium tells you when to move the stop and take profit" className="text-xs text-muted hover:text-brand">🔒 Premium</a>
-    : r.entry && r.stop && r.target && px ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop, r.target, px)} /> : null;
+    // R from the first stop (stop0): a ladder trade's stop moves up, and R measured from it would grow.
+    : !r.entry || !r.stop || !px ? null
+    : r.params_id.startsWith("fresh:crypto") ? <RiskCell a={ladderAdvice(r.side, r.entry, r.stop0 ?? r.stop, r.stop, px)} />
+    : r.target ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop0 ?? r.stop, r.target, px)} /> : null;
   const started = kind === "watch" ? r.watch_at : r.entry_at;
 
   return (
