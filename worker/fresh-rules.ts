@@ -36,7 +36,7 @@ export type FreshRule = {
   dip?: { k: number; waitH: number; cancelK: number };
   /** Traders underwater: instead of fresh agreement, at least n counted traders on our side are each down pct or more
    * from their own entry (price moved against them). minFresh/minFreshBias are not used then. */
-  underwater?: { n: number; pct: number };
+  underwater?: { n: number; pct: number; minScore: number }; // minScore: only traders whose shown score (fill score, 0–1) is at least this count
   /** A group just went in: at least n traders opened or flipped here within h hours (per person), at least share of
    * those recent entrants on one side, and their median profit from their own entry at most tolVol × daily vol.
    * Replaces the counts above (minTraders, minBias, fresh*). */
@@ -72,11 +72,11 @@ export const FRESH_RULES: FreshRule[] = [
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
-  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ top-25% traders on one side, each down 3% or more
+  // Stocks, buy where the top traders are losing (Dec 11, 2026): 3+ traders rated 95+ on one side, each down 3% or more
   // from their own entry, whichever side the majority is on (stocks trade in a range). Same exits as the stocks rule;
   // one trade per coin across rules.
-  { id: "fresh:stocks:dip", market: "stocks", topOnly: true, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
-    underwater: { n: 3, pct: 0.03 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
+  { id: "fresh:stocks:dip", market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+    underwater: { n: 3, pct: 0.03, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
 
@@ -169,9 +169,12 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const prices = new Map((db.prepare("SELECT coin, mark_px FROM prices WHERE mark_px > 0").all() as
     { coin: string; mark_px: number }[]).map((r) => [r.coin, r.mark_px]));
   // opened_at: when the worker saw this position open or flip (null if it was already open on first sight).
-  const pos = db.prepare(`SELECT p.address, p.coin, p.szi, p.opened_at, p.entry_px, t.score, t.trust FROM positions p
-    JOIN traders t ON t.address = p.address AND t.active = 1 WHERE p.szi != 0`).all() as
-    { address: string; coin: string; szi: number; opened_at: number | null; entry_px: number | null; score: number; trust: number | null }[];
+  // fill: the score the site shows (trader_stats, from the trader's fills); score: the follow score used for top 25%.
+  const hasFill = !!(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'trader_stats'").get());
+  const pos = db.prepare(`SELECT p.address, p.coin, p.szi, p.opened_at, p.entry_px, t.score, t.trust, ${hasFill ? "st.score" : "NULL"} fill
+    FROM positions p JOIN traders t ON t.address = p.address AND t.active = 1
+    ${hasFill ? "LEFT JOIN trader_stats st ON st.address = p.address" : ""} WHERE p.szi != 0`).all() as
+    { address: string; coin: string; szi: number; opened_at: number | null; entry_px: number | null; score: number; trust: number | null; fill: number | null }[];
   // Top 25% cut, over every followed trader's score.
   const scores = (db.prepare("SELECT score FROM traders WHERE active = 1").all() as { score: number }[]).map((r) => r.score).sort((a, b) => a - b);
   const topCut = scores.length ? scores[Math.floor(0.75 * (scores.length - 1))] : Infinity;
@@ -320,7 +323,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         side = sgn(bias);
         if (rule.underwater) {
           // The side is where the traders are losing, majority or not: the side with more of them down pct or more.
-          const downOn = (sd: number) => counted.filter((q) => sgn(q.szi) === sd && q.entry_px && sd * (px / q.entry_px - 1) <= -rule.underwater!.pct).length;
+          const { pct, minScore } = rule.underwater;
+          const downOn = (sd: number) => counted.filter((q) => (q.fill ?? 0) >= minScore && sgn(q.szi) === sd && q.entry_px && sd * (px / q.entry_px - 1) <= -pct).length;
           side = downOn(1) >= downOn(-1) ? 1 : -1;
         }
         // Fresh agreement: positions (any followed trader) opened within freshH, weighted consensus on our side.
@@ -330,8 +334,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           fresh++; fw += sgn(q.szi) * q.score; fwt += q.score;
         }
         if (rule.underwater) {
-          const { n, pct } = rule.underwater;
-          const down = counted.filter((q) => sgn(q.szi) === side && q.entry_px && side * (px / q.entry_px - 1) <= -pct).length;
+          const { n, pct, minScore } = rule.underwater;
+          const down = counted.filter((q) => (q.fill ?? 0) >= minScore && sgn(q.szi) === side && q.entry_px && side * (px / q.entry_px - 1) <= -pct).length;
           if (down < n) continue;
           fresh = down; // stored as "adders": the traders underwater
         } else if (fresh < rule.minFresh || !fwt || sgn(fw) !== side || Math.abs(fw / fwt) < rule.minFreshBias) continue;
