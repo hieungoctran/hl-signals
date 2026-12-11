@@ -249,9 +249,10 @@ function StarBoardRow({ r }: { r: StarRow }) {
       </C>
       <PriceCell px={r.mark_px} prev={r.prev_day_px} />
       <C col="status">
-        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
-          <span className="block font-bold whitespace-nowrap text-violet-fg">★ TOP TRADER</span>
-          <span className="block text-[11px] text-muted"><span className={`font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span> · score {Math.round(r.score * 100)}{r.traders > 1 ? ` · ${r.traders} traders` : ""}</span>
+        <div className="text-left text-[13px]" title={`${r.traders} trader${r.traders === 1 ? "" : "s"} scoring 90+ opened ${long ? "a long" : "a short"} here${r.traders > 1 ? ` · best score ${Math.round(r.score * 100)}` : ""}${r.trust !== null && r.trust_n ? ` · trust ${Math.round(r.trust)} from ${r.trust_n} graded entries` : ""}`}>
+          {/* Several 90+ traders on the same side: the count goes in the label; the score shown is the best of them (the tooltip says so). */}
+          <span className="block font-bold whitespace-nowrap text-violet-fg">★ {r.traders > 1 ? `${r.traders} TOP TRADERS` : "TOP TRADER"}</span>
+          <span className="block text-[11px] text-muted"><span className={`font-semibold ${long ? "text-long" : "text-short"}`}>{long ? "LONG" : "SHORT"}</span> · score {Math.round(r.score * 100)}</span>
           {entry && <span className="block text-[11px] text-muted md:hidden">@ {price(entry)}</span>}
         </div>
       </C>

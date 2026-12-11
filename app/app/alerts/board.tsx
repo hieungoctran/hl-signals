@@ -10,8 +10,8 @@ const SHOW: Record<Col, string> = {
 };
 const WIDTH: Record<Col, string> = {
   // Widths count on wide screens (fixed layout); below lg the table sizes columns to their content.
-  // Status stays narrow (its longest label is two lines) and the number columns share one width, so the gaps match.
-  time: "lg:w-[84px]", symbol: "min-w-[110px]", price: "lg:w-[100px]", status: "lg:w-[124px]", entry: "lg:w-[108px]",
+  // Status fits its longest one-line label (★ 3 TOP TRADERS) and the number columns share one width, so the gaps match.
+  time: "lg:w-[84px]", symbol: "min-w-[110px]", price: "lg:w-[100px]", status: "lg:w-[156px]", entry: "lg:w-[108px]",
   stop: "lg:w-[108px]", target: "lg:w-[108px]", rr: "lg:w-[60px]", profit: "lg:w-[84px]", risk: "w-[210px]",
 };
 const LEFT: Partial<Record<Col, boolean>> = { time: true, symbol: true, status: true, risk: true };
