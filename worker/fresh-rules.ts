@@ -25,6 +25,7 @@ export const BASKET_R = 3;
 export type FreshRule = {
   id: string; market: Market;
   topOnly: boolean;      // count only traders in the top 25% by score
+  minFill?: number;      // count only traders whose shown score (fill score, 0–1) is at least this
   minTraders: number;    // traders in the coin (either side) among those counted
   minBias: number;       // their score-weighted consensus
   freshH: number;        // a position is fresh if it was opened or flipped this recently
@@ -66,8 +67,8 @@ export const FRESH_RULES: FreshRule[] = [
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
   // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
   // Crypto from Dec 11, 2026: 6+ traders opened the same side within 2h (80%+ of those who went in), most of them at
-  // break-even or losing (median at most +0.1 vol). Short only; ladder exit; at most 8 open.
-  { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 8,
+  // break-even or losing (median at most +0.1 vol). Short only; ladder exit; no cap on open trades.
+  { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     recent: { h: 2, n: 6, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
@@ -77,7 +78,8 @@ export const FRESH_RULES: FreshRule[] = [
   // one trade per coin across rules.
   { id: "fresh:stocks:dip", market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 3, pct: 0.03, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
-  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
+  // Counted traders (holding the stock, and the consensus among them) must have a shown score of 95+ (Dec 11, 2026).
+  { id: "fresh:stocks:v1", market: "stocks", topOnly: false, minFill: 0.95, minTraders: 3, minBias: 0.5, freshH: 24, minFresh: 2, minFreshBias: 0.5, maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" }, // no time limit since Dec 11, 2026 (was 72h)
 ];
 
 /**
@@ -314,7 +316,8 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           if (!pnl.length || !vol || pnl[Math.floor(pnl.length / 2)] > tolVol * vol) continue;
           counted = grp; bias = (side * grp.length) / recent.length; fresh = grp.length;
         } else {
-        counted = rule.topOnly ? list.filter((q) => q.score >= topCut) : list;
+        counted = (rule.topOnly ? list.filter((q) => q.score >= topCut) : list)
+          .filter((q) => rule.minFill === undefined || (q.fill ?? 0) >= rule.minFill);
         if (counted.length < rule.minTraders) continue;
         let w = 0, wt = 0;
         for (const q of counted) { w += sgn(q.szi) * q.score; wt += q.score; }
