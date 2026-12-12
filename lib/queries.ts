@@ -364,7 +364,60 @@ export function getSetups() {
       SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
       SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
     FROM setups GROUP BY params_id ORDER BY params_id`);
-  return { status: getStatus(), open, watching, history, stats, stars: getStars() };
+  return { status: getStatus(), open, watching, history, stats, stars: getStars(), paper: getPaper() };
+}
+
+/** The Alerts paper account: what following every Alerts trade would have done to a $1,000 account. */
+export type Paper = {
+  start: number; startBalance: number;
+  /** Closed trades only; balance adds what the open trades make or lose at the last price. */
+  realized: number; unrealized: number; balance: number;
+  closed: number; wins: number; losses: number; avgR: number | null; open: number;
+  /** Dollars at risk on the next trade (1% of the realized balance). */
+  nextRisk: number;
+};
+const PAPER_START_BALANCE = 1000;
+const PAPER_RISK = 0.01;
+
+function getPaper(): Paper | null {
+  const start = Number(one<{ value: string }>("SELECT value FROM meta WHERE key = 'paper_start'")?.value);
+  if (!start) return null;
+  const rows = all<SetupRow>(`SELECT s.*, pr.mark_px FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
+    WHERE s.entry_at >= ? AND s.params_id IN (${LIVE_SETUP_IDS.map(() => "?").join(",")}) ORDER BY s.entry_at`, start, ...LIVE_SETUP_IDS);
+  // R of a trade: its move over the distance from the entry to the first stop (stocks keep it as the 1R reference).
+  const rOf = (r: SetupRow, move: number) => {
+    const risk = r.entry && (r.stop0 ?? r.stop) ? Math.abs(r.entry - (r.stop0 ?? r.stop)!) / r.entry : 0;
+    return risk ? move / risk : null;
+  };
+  // Walk entries and closes in time order. Each trade risks 1% of the realized balance at its entry (compounding).
+  const seen = new Set<string>();
+  const events: { t: number; kind: 0 | 1; r: SetupRow }[] = [];
+  for (const r of rows) {
+    const key = `${r.coin}|${r.side}|${Math.floor((r.entry_at ?? 0) / 60_000)}`; // one alert can be logged twice
+    if (seen.has(key) || !r.entry) continue;
+    seen.add(key);
+    events.push({ t: r.entry_at!, kind: 0, r });
+    if (r.state === "closed" && r.closed_at) events.push({ t: r.closed_at, kind: 1, r });
+  }
+  events.sort((a, b) => a.t - b.t || b.kind - a.kind); // a close before an entry at the same moment
+  let realized = PAPER_START_BALANCE, unrealized = 0, wins = 0, losses = 0, open = 0, sumR = 0, nR = 0;
+  const risk = new Map<number, number>();
+  for (const e of events) {
+    if (e.kind === 0) { risk.set(e.r.id, realized * PAPER_RISK); continue; }
+    const R = rOf(e.r, e.r.ret ?? 0);
+    if (R === null) continue;
+    const pnl = risk.get(e.r.id)! * R;
+    realized += pnl; sumR += R; nR++;
+    if (pnl > 0) wins++; else losses++;
+  }
+  for (const e of events) {
+    if (e.kind !== 0 || e.r.state !== "entry") continue;
+    open++;
+    const R = e.r.mark_px ? rOf(e.r, e.r.side * (e.r.mark_px / e.r.entry! - 1)) : null;
+    if (R !== null) unrealized += risk.get(e.r.id)! * R;
+  }
+  return { start, startBalance: PAPER_START_BALANCE, realized, unrealized, balance: realized + unrealized,
+    closed: wins + losses, wins, losses, avgR: nR ? sumR / nR : null, open, nextRisk: realized * PAPER_RISK };
 }
 
 /** The daily Alerts review (worker/daily-report.ts): a stored day, or a live preview when none is stored yet. */

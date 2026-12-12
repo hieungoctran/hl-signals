@@ -217,6 +217,26 @@ export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now 
   return rows.length;
 }
 
+/**
+ * One time (Dec 12, 2026): start Alerts over. Every Alerts trade goes (open, closed and watching), and so do the
+ * guards kept for earlier removals, so a coin that still qualifies can be entered again at once. The paper account
+ * starts again at $1,000 from now.
+ */
+export function resetAllOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
+  const KEY = "alerts_full_reset_2026_12_12";
+  if (db.prepare("SELECT 1 FROM meta WHERE key=?").get(KEY)) return;
+  const now = String(Date.now());
+  db.exec("BEGIN");
+  try {
+    const n = db.prepare("DELETE FROM setups WHERE params_id LIKE 'fresh:%'").run().changes;
+    db.exec("DELETE FROM alerts_closes");
+    db.prepare("INSERT INTO meta(key,value) VALUES('paper_start', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(now);
+    db.prepare("INSERT INTO meta(key,value) VALUES(?,?)").run(KEY, now);
+    db.exec("COMMIT");
+    log("alerts reset: " + n + " trades removed (open, closed, watching); paper account restarts at $1,000");
+  } catch (e) { db.exec("ROLLBACK"); throw e; }
+}
+
 /** One round: close trades that reached TP/SL/timeout, then open new ones. Returns opened/closed counts. */
 export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()) {
   const prices = new Map((db.prepare("SELECT coin, mark_px FROM prices WHERE mark_px > 0").all() as

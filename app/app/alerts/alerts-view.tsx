@@ -4,7 +4,7 @@ import { useLive } from "@/components/live";
 import { Notice, Panel, Pills } from "@/components/ui";
 import { isStock } from "@/lib/markets";
 import { NotifyButton } from "@/components/setup-alerts";
-import type { SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
+import type { Paper, SetupRow, SetupStats, StarRow, Status } from "@/lib/queries";
 import { pct, price } from "@/lib/format";
 import { SignalHistory } from "./history";
 import { ladderAdvice, riskAdvice, type RiskAdvice, type RiskTone } from "@/lib/risk";
@@ -14,7 +14,7 @@ import { AddTicker, EntryPx, TickerLink, WatchRow, useAllCoins, useWatchlist } f
 import { UpgradeButton, type Gate } from "@/components/premium";
 import { BOARD_COLS, BoardCols, BoardHead, C, nextSort, PriceCell, TimeCell, type ProfitSort } from "./board";
 
-type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; stars?: StarRow[]; gate?: Gate };
+type Data = { status: Status; open: SetupRow[]; watching: SetupRow[]; history: SetupRow[]; stats: SetupStats[]; stars?: StarRow[]; paper?: Paper | null; gate?: Gate };
 
 /** Free limits written on this page; the server trims the entries (FREE_LIMITS in lib/entitlements). */
 const FREE_WATCH = 3;
@@ -105,6 +105,8 @@ export function AlertsView() {
       </div>
 
 
+      {data.paper && <PaperAccount p={data.paper} />}
+
       {/* The board */}
       {/* The board: one card per section, like Signal history; each shows 10 rows a page. */}
       <div className="space-y-6">
@@ -155,6 +157,35 @@ const SECTION_ROWS = 10;
 /** A section of the board, as a card: title and count, then its rows SECTION_ROWS at a time, with pages below.
  * The table always fits the card (narrow screens drop columns, see ./board); `after` (totals, the Premium row)
  * sits under the rows on every page. */
+/** Following every Alerts trade with a $1,000 paper account, 1% of the balance at risk a trade. */
+function PaperAccount({ p }: { p: Paper }) {
+  const usd = (v: number, sign = false) => `${sign && v > 0 ? "+" : v < 0 ? "−" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const tone = (v: number) => (v > 0 ? "text-long" : v < 0 ? "text-short" : "");
+  const ret = p.balance / p.startBalance - 1;
+  const since = new Date(p.start).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const tiles: { label: string; value: React.ReactNode; hint: string }[] = [
+    { label: "Balance", value: <span className={tone(ret)}>{usd(p.balance)}</span>, hint: `${pct(ret)} from ${usd(p.startBalance)}` },
+    { label: "Win rate", value: p.closed ? `${Math.round((p.wins / p.closed) * 100)}%` : "—", hint: `${p.wins} won · ${p.losses} lost` },
+    { label: "Closed P&L", value: <span className={tone(p.realized - p.startBalance)}>{usd(p.realized - p.startBalance, true)}</span>,
+      hint: `${p.closed} trades · avg ${p.avgR === null ? "—" : `${p.avgR >= 0 ? "+" : ""}${p.avgR.toFixed(2)}R`}` },
+    { label: "Running trades", value: <span className={tone(p.unrealized)}>{usd(p.unrealized, true)}</span>, hint: `${p.open} open · next risks ${usd(p.nextRisk)}` },
+  ];
+  return (
+    <Panel brand title={<>Paper account <span className="font-normal text-white/80">· since {since}</span></>}
+      right={<span className="text-xs text-muted">$1,000 start · 1% of the balance risked a trade</span>}>
+      <div className="grid grid-cols-2 divide-line lg:grid-cols-4 lg:divide-x">
+        {tiles.map((t) => (
+          <div key={t.label} className="px-5 py-4">
+            <div className="text-xs font-medium text-muted">{t.label}</div>
+            <div className="num mt-1 text-2xl font-semibold tracking-tight">{t.value}</div>
+            <div className="num mt-0.5 text-xs text-muted">{t.hint}</div>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 function BoardSection({ label, hint, n, children, after, sort, right }: {
   label: string; hint?: string; n: number; children: React.ReactNode; after?: React.ReactNode; right?: React.ReactNode;
   sort?: { dir: ProfitSort; onToggle: () => void };
