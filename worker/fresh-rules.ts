@@ -205,10 +205,12 @@ export function dailyVol(pts: { ts: number; px: number }[], now: number): number
 const sgn = (x: number) => (x > 0 ? 1 : x < 0 ? -1 : 0);
 
 /** Admin "close the basket now": every open Alerts trade closed at the current price, profit or loss. Returns how many. */
-export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()): number {
+export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now(), onlyId?: number): number {
   const ids = FRESH_RULES.map((r) => r.id);
+  // onlyId: the admin closing one trade by hand (same outcome as the basket close by hand).
   const rows = db.prepare(`SELECT s.id, s.side, s.entry, p.mark_px px FROM setups s JOIN prices p ON p.coin = s.coin
-    WHERE s.state = 'entry' AND p.mark_px > 0 AND s.params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
+    WHERE s.state = 'entry' AND p.mark_px > 0 AND s.params_id IN (${ids.map(() => "?").join(",")})${onlyId !== undefined ? " AND s.id = ?" : ""}`)
+    .all(...ids, ...(onlyId !== undefined ? [onlyId] : [])) as
     { id: number; side: number; entry: number; px: number }[];
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome='manual_close', ret=? WHERE id=?");
   tx(() => { for (const r of rows) close.run(now, r.px, r.side * (r.px / r.entry - 1), r.id); });
@@ -282,11 +284,6 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const trustPos = new Map((trusted.length ? db.prepare(`SELECT address, coin, szi FROM positions WHERE szi != 0
     AND address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; coin: string; szi: number }[] : [])
     .map((p) => [`${p.address}|${p.coin}`, p.szi]));
-  // When each trusted wallet's book was last read (crypto, stocks): a close only counts from a read after the entry.
-  const trustRead = new Map((trusted.length ? db.prepare(`SELECT address, last_polled, last_polled_xyz FROM traders
-    WHERE address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; last_polled: number | null; last_polled_xyz: number | null }[] : [])
-    .map((t) => [t.address, t]));
-  const trustOf = (ctx: string | null) => { try { return ctx ? (JSON.parse(ctx).trust as string | undefined) ?? null : null; } catch { return null; } };
   let opened = 0, closed = 0, basketLog: string | null = null;
 
   tx(() => {
@@ -297,13 +294,11 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       if (!rule || !px) continue;
       const s = r.side;
       let outcome: string | null = null, exit = px;
-      // Admin trust: close when the wallet no longer holds this side (closed or flipped), seen in a read after the entry.
-      // A wallet no longer trusted, or not read since, leaves the trade to its own exits.
-      const wallet = "trust" in rule && rule.trust ? trustOf(r.ctx) : null;
-      const read = wallet ? trustRead.get(wallet) : undefined;
-      const readAt = read ? (r.coin.includes(":") ? read.last_polled_xyz : read.last_polled) : null;
-      if (wallet && readAt && readAt > r.opened_at && sgn(trustPos.get(`${wallet}|${r.coin}`) ?? 0) !== s) outcome = "trader_exit";
-      else if (s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
+      // Admin trust trades run to their own exits like the others: the wallet closing or flipping does not close them
+      // (Dec 12, 2026; until then they closed as "trader_exit").
+      // Stocks have no stop since Dec 12, 2026 (open trades included): held until the target or a basket close, to watch
+      // how they play out. The stored stop stays as the 1R reference that R is measured against.
+      if (rule.market !== "stocks" && s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
       else if (rule.exit === "target" && s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
       else if (rule.maxH > 0 && now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
       else if (rule.exit === "ladder") {

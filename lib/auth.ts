@@ -256,6 +256,11 @@ export function requestBasketClose(by: string): number {
   return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES('close_basket', ?, ?)").run(by, Date.now()).lastInsertRowid);
 }
 
+/** Ask the worker to close one open Alerts trade at market (by its setups id). */
+export function requestTradeClose(by: string, id: number): number {
+  return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES(?, ?, ?)").run(`close_trade:${id}`, by, Date.now()).lastInsertRowid);
+}
+
 export function isAdmin(u: Pick<User, "username" | "email"> | null): boolean {
   if (!u) return false;
   const list = (process.env.ADMIN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);

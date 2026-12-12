@@ -125,7 +125,7 @@ export function AlertsView() {
             ? <>{openShown.length > 0 && <TotalRow rows={openShown} shown={lockedOpen > 0} />}{lockedOpen > 0 && entryMarket === "all" && <LockedRow n={lockedOpen} />}
               {data.gate?.admin && open.length > 0 && <CloseBasketRow n={open.length} />}</> : null}>
           {openShown.length === 0 && !(lockedOpen && entryMarket === "all") && <EmptyRow text={entryMarket !== "all" ? `No ${entryMarket} entry right now.` : full ? "No entry right now — you'll get a notification when one triggers." : "No entry right now."} />}
-          {openShown.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} />)}
+          {openShown.map((r) => <BoardRow key={r.id} r={r} kind="open" full={full} admin={!!data.gate?.admin} />)}
         </BoardSection>
         <BoardSection label="Watching Pro Trade" n={watching.length + stars.length + lockedWatch}
           sort={{ dir: watchSort, onToggle: () => setWatchSort(nextSort) }}
@@ -199,6 +199,19 @@ function LockedRow({ n, what }: { n: number; what?: string }) {
       </td>
     </tr>
   );
+}
+
+/** Admin only, on an open entry: close this one trade at market now (the worker does it in a few seconds). */
+function CloseTradeButton({ id, coin }: { id: number; coin: string }) {
+  const [state, setState] = useState<"idle" | "sent" | "error">("idle");
+  if (state === "sent") return <span className="text-[11px] text-muted">closing…</span>;
+  const close = async () => {
+    if (!confirm(`Close ${coin} at market now, profit or loss?`)) return;
+    const res = await fetch("/api/admin/close", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    setState(res.ok ? "sent" : "error");
+  };
+  return <button type="button" onClick={close} title="Admin: close this trade at market now"
+    className="rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-muted hover:border-short hover:text-short">{state === "error" ? "Retry" : "Close"}</button>;
 }
 
 /** Admin only, under the open entries: close all of them at market now, profit or loss (the worker does it in a few seconds). */
@@ -301,7 +314,7 @@ function StarBoardRow({ r, admin }: { r: StarRow; admin: boolean }) {
   );
 }
 
-function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean }) {
+function BoardRow({ r, kind, full, admin = false }: { r: SetupRow; kind: "open" | "watch" | "closed"; full: boolean; admin?: boolean }) {
   const long = r.side > 0;
   const px = r.mark_px;
   const profit = kind === "open" && px && r.entry ? r.side * (px / r.entry - 1) : kind === "closed" ? r.ret : kind === "watch" ? watchProfit(r) : null;
@@ -353,7 +366,7 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
     <tr className="group border-t border-line hover:bg-surface-2/60">
       <TimeCell t={started} title={kind === "closed" && r.closed_at ? `Entered ${new Date(started ?? 0).toLocaleString("en-US")} · closed ${new Date(r.closed_at).toLocaleString("en-US")}` : undefined} />
       <C col="symbol">
-        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
+        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} />{admin && kind === "open" && <CloseTradeButton id={r.id} coin={r.coin.replace("xyz:", "")} />}</span>
       </C>
       <PriceCell px={px} prev={r.prev_day_px} />
       <C col="status">
@@ -363,7 +376,10 @@ function BoardRow({ r, kind, full }: { r: SetupRow; kind: "open" | "watch" | "cl
         </div>
       </C>
       <C col="entry">{entryCell}</C>
-      <C col="stop">{waitRow ? <span className="text-muted">—</span> : <span className="text-short">{price(r.stop)}</span>}</C>
+      <C col="stop">{waitRow ? <span className="text-muted">—</span>
+        : kind !== "closed" && r.coin.includes(":")
+          ? <span className="text-muted" title={`No stop on stocks: held until the target or a basket close. 1R reference: ${price(r.stop)}`}>Hold</span>
+          : <span className="text-short">{price(r.stop)}</span>}</C>
       <C col="target">{waitRow ? <span className="text-muted">—</span> : <span className="text-long">{price(r.target)}</span>}</C>
       <C col="rr" muted={waitRow || !r.rr}>{waitRow || !r.rr ? "—" : r.rr.toFixed(1)}</C>
       <C col="profit" className="leading-tight">

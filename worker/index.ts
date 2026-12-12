@@ -313,6 +313,8 @@ const streamPx = new Map<string, number>();
 function runAdminActions() {
   for (const a of takeAdminActions(db)) {
     if (a.action === "close_basket") log(`admin ${a.by_user}: basket closed by hand, ${closeAllNow(db, tx)} trades`);
+    const one = /^close_trade:(\d+)$/.exec(a.action);
+    if (one) log(`admin ${a.by_user}: trade #${one[1]} closed by hand (${closeAllNow(db, tx, Date.now(), Number(one[1]))} closed)`);
   }
 }
 
