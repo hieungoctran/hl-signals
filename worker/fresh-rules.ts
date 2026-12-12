@@ -85,9 +85,9 @@ export const FRESH_RULES: FreshRule[] = [
     sides: [-1] }, // Short only since Dec 11, 2026: Long signals are watched, not entered
   // Stocks, the one stocks rule (Dec 11, 2026): the crowd is the followed traders with a shown score of 80+ holding the
   // stock (3 or more); more than half of them (by head count) on one side, and on that side a trader rated 95+ is down
-  // 5% or more from their entry. +0.5R / -1R.
+  // 10% or more from their entry (5% until Dec 12, 2026). +0.5R target, no stop.
   { id: "fresh:stocks:top5", market: "stocks", topOnly: false, minFill: 0.8, minTraders: 3, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
-    underwater: { n: 1, pct: 0.05, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
+    underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Retired Dec 11, 2026 (replaced by top5): 3+ traders rated 95+ each down 3%+, any side. Open trades run to their exits.
   { id: "fresh:stocks:dip", off: true, market: "stocks", topOnly: false, minTraders: 3, minBias: 0, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 3, pct: 0.03, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
