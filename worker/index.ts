@@ -55,6 +55,7 @@ ensureScoreTables(db);
 resetAlertsOnce(db, (...a: unknown[]) => console.log(...a));
 clearClosedOnce(db, (...a: unknown[]) => console.log(...a));
 resetAllOnce(db, (...a: unknown[]) => console.log(...a));
+resetAllOnce(db, (...a: unknown[]) => console.log(...a), "alerts_full_reset_2026_12_13");
 // The Alerts paper account ($1,000, 1% risk a trade) counts the trades entered from the first start that has this line.
 db.prepare("INSERT OR IGNORE INTO meta(key, value) VALUES('paper_start', ?)").run(String(Date.now()));
 ensureTrustTables(db);

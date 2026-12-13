@@ -19,10 +19,10 @@ export function riskAdvice(side: number, entry: number, stop: number, target: nu
   }
   if (r >= 0) {
     return { r, tone: "hold", action: "Hold",
-      detail: `In profit. No stop on stocks: the trade is held until target ${price(target)} or a basket close.` };
+      detail: `In profit. No stop: the trade is held until target ${price(target)} or a basket close.` };
   }
   return { r, tone: r <= -1 ? "danger" : "hold", action: "Hold · no stop",
-    detail: `Down ${Math.abs(r).toFixed(1)}R (1R = ${price(stop)}). No stop on stocks: held to watch until target ${price(target)} or a basket close. Don't add.` };
+    detail: `Down ${Math.abs(r).toFixed(1)}R (1R = ${price(stop)}). No stop: held to watch until target ${price(target)} or a basket close. Don't add.` };
 }
 
 /**

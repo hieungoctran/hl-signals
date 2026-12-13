@@ -25,6 +25,8 @@ export const BASKET_R = 3;
 export type FreshRule = {
   id: string; market: Market;
   topOnly: boolean;      // count only traders in the top 25% by score
+  /** No stop: held until the target or a basket close (every stocks rule has none since Dec 12, 2026). */
+  noStop?: boolean;
   minFill?: number;      // count only traders whose shown score (fill score, 0–1) is at least this
   minTraders: number;    // traders in the coin (either side) among those counted
   minBias: number;       // their score-weighted consensus
@@ -71,12 +73,19 @@ export const FRESH_RULES: FreshRule[] = [
   // Tightened Dec 10, 2026 (docs/signal-rules.md): crypto fresh window 24h → 12h and the fresh group nearly unanimous;
   // stocks' fresh group must agree ≥0.5; at most 5 crypto trades open on one side.
   // Waiting for a dip (dip: { k: 0.25, waitH: 12, cancelK: 0.5 }) is switched off for now: crypto enters at the signal.
-  // Crypto from Dec 11, 2026: 4+ traders opened the same side within 4h (6+ in 2h until Dec 11 afternoon, then 4+ in 2h) (80%+ of those who went in), most of them at
+  // Crypto from Dec 13, 2026: 5+ traders opened the same side within 4h (6+ in 2h until Dec 11 afternoon, then 4+ in 2h, then 4+ in 4h) (80%+ of those who went in), most of them at
   // break-even or losing (median at most +0.1 vol). Short only; ladder exit; no cap on open trades.
-  { id: "fresh:crypto:v2", market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
-    recent: { h: 4, n: 4, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
-  // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R / -1R.
-  { id: "fresh:crypto:trust", trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
+  // Off since Dec 13, 2026: no new trades; open ones run to their exits.
+  { id: "fresh:crypto:v2", off: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 2, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+    recent: { h: 4, n: 5, share: 0.8, tolVol: 0.1 }, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder", sides: [-1] },
+  // Crypto from Dec 13, 2026: the stocks rule on crypto. The crowd is the followed traders with a shown score of 80+
+  // holding the coin (more than 10); more than half of them (by head count) on one side, and on that side a trader rated
+  // 95+ is down 10% or more from their entry. Long or short; like stocks: +0.5R target, no stop (held to watch).
+  { id: "fresh:crypto:top5", noStop: true, market: "crypto", topOnly: false, minFill: 0.8, minTraders: 11, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
+    underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
+  // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R (no stop).
+  // Crypto trust is off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
+  { id: "fresh:crypto:trust", off: true, trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
     maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
   { id: "fresh:stocks:trust", trust: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
     maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
@@ -218,12 +227,11 @@ export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now 
 }
 
 /**
- * One time (Dec 12, 2026): start Alerts over. Every Alerts trade goes (open, closed and watching), and so do the
+ * Once per key (Dec 12 and Dec 13, 2026): start Alerts over. Every Alerts trade goes (open, closed and watching), and so do the
  * guards kept for earlier removals, so a coin that still qualifies can be entered again at once. The paper account
  * starts again at $1,000 from now.
  */
-export function resetAllOnce(db: DatabaseSync, log: (...a: unknown[]) => void) {
-  const KEY = "alerts_full_reset_2026_12_12";
+export function resetAllOnce(db: DatabaseSync, log: (...a: unknown[]) => void, KEY = "alerts_full_reset_2026_12_12") {
   if (db.prepare("SELECT 1 FROM meta WHERE key=?").get(KEY)) return;
   const now = String(Date.now());
   db.exec("BEGIN");
@@ -318,7 +326,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       // (Dec 12, 2026; until then they closed as "trader_exit").
       // Stocks have no stop since Dec 12, 2026 (open trades included): held until the target or a basket close, to watch
       // how they play out. The stored stop stays as the 1R reference that R is measured against.
-      if (rule.market !== "stocks" && s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
+      if (rule.market !== "stocks" && !("noStop" in rule && rule.noStop) && s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
       else if (rule.exit === "target" && s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
       else if (rule.maxH > 0 && now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
       else if (rule.exit === "ladder") {
@@ -483,7 +491,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       for (const e of db.prepare(`SELECT id, address, coin, new_szi FROM position_events WHERE kind IN ('open', 'flip') AND ts >= ?
           AND address IN (${trusted.map(() => "?").join(",")}) ORDER BY ts`).all(now - 15 * 60_000, ...trusted) as
           { id: number; address: string; coin: string; new_szi: number }[]) {
-        const rule = FRESH_RULES.find((x) => x.trust && x.market === marketOf(e.coin));
+        const rule = FRESH_RULES.find((x) => x.trust && !x.off && x.market === marketOf(e.coin));
         const px = prices.get(e.coin), side = sgn(e.new_szi);
         if (!rule || !px || !side || sgn(trustPos.get(`${e.address}|${e.coin}`) ?? 0) !== side) continue;
         if (used.get(rule.id, `{"ev":${e.id},%`) || holds.get(rule.id, e.coin) || coinTaken.get(e.coin, rule.id, ...shownIds)) continue;

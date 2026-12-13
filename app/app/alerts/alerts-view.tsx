@@ -31,6 +31,9 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
   manual_close: { label: "CLOSED", cls: "text-muted" },
 };
 
+/** Crypto rules held with no stop, like every stocks rule (worker/fresh-rules.ts noStop). */
+const NO_STOP = new Set(["fresh:crypto:top5"]);
+
 /** How often the board reloads; the worker manages Alerts trades every 10s. */
 const REFRESH_MS = 10_000;
 
@@ -389,7 +392,7 @@ function BoardRow({ r, kind, full, admin = false }: { r: SetupRow; kind: "open" 
     : !full ? <a href="/pricing" title="Premium tells you when to move the stop and take profit" className="text-xs text-muted hover:text-brand">🔒 Premium</a>
     // R from the first stop (stop0): a ladder trade's stop moves up, and R measured from it would grow.
     : !r.entry || !r.stop || !px ? null
-    : r.params_id.startsWith("fresh:crypto") ? <RiskCell a={ladderAdvice(r.side, r.entry, r.stop0 ?? r.stop, r.stop, px)} />
+    : r.params_id.startsWith("fresh:crypto") && !NO_STOP.has(r.params_id) ? <RiskCell a={ladderAdvice(r.side, r.entry, r.stop0 ?? r.stop, r.stop, px)} />
     : r.target ? <RiskCell a={riskAdvice(r.side, r.entry, r.stop0 ?? r.stop, r.target, px)} /> : null;
   const started = kind === "watch" ? r.watch_at : r.entry_at;
 
@@ -408,8 +411,8 @@ function BoardRow({ r, kind, full, admin = false }: { r: SetupRow; kind: "open" 
       </C>
       <C col="entry">{entryCell}</C>
       <C col="stop">{waitRow ? <span className="text-muted">—</span>
-        : kind !== "closed" && r.coin.includes(":")
-          ? <span className="text-muted" title={`No stop on stocks: held until the target or a basket close. 1R reference: ${price(r.stop)}`}>Hold</span>
+        : kind !== "closed" && (r.coin.includes(":") || NO_STOP.has(r.params_id))
+          ? <span className="text-muted" title={`No stop: held until the target or a basket close. 1R reference: ${price(r.stop)}`}>Hold</span>
           : <span className="text-short">{price(r.stop)}</span>}</C>
       <C col="target">{waitRow ? <span className="text-muted">—</span> : <span className="text-long">{price(r.target)}</span>}</C>
       <C col="rr" muted={waitRow || !r.rr}>{waitRow || !r.rr ? "—" : r.rr.toFixed(1)}</C>
