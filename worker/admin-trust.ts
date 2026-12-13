@@ -95,3 +95,23 @@ export function setTrustListOnce(db: DatabaseSync, key: string, wallets: { addre
     udb?.close();
   }
 }
+
+/** One time per key: add these wallets to the admin trust list (users.db), keeping the ones already there. */
+export function addTrustOnce(db: DatabaseSync, key: string, wallets: { address: string; note: string }[], log: (...a: unknown[]) => void, now = Date.now()) {
+  if (db.prepare("SELECT 1 FROM meta WHERE key = ?").get(key)) return;
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB);
+    udb.exec("PRAGMA busy_timeout = 5000");
+    udb.exec(`CREATE TABLE IF NOT EXISTS admin_trust (address TEXT PRIMARY KEY, note TEXT, by_user TEXT NOT NULL, at INTEGER NOT NULL)`);
+    let added = 0;
+    for (const w of wallets) added += Number(udb.prepare("INSERT OR IGNORE INTO admin_trust(address, note, by_user, at) VALUES(?,?,?,?)")
+      .run(w.address.toLowerCase(), w.note, "system", now).changes);
+    db.prepare("INSERT INTO meta(key, value) VALUES(?, ?)").run(key, String(now));
+    log(`admin trust: ${added} added (${wallets.map((w) => w.note).join(", ")})`);
+  } catch (e) {
+    log("admin trust add failed, will retry:", (e as Error).message);
+  } finally {
+    udb?.close();
+  }
+}

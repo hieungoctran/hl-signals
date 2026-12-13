@@ -5,7 +5,7 @@
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { clearClosedOnce, closeAllNow, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
-import { setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
+import { addTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
 import { ensureReportTable, runDailyReport } from "./daily-report.ts";
@@ -61,6 +61,9 @@ db.prepare("INSERT OR IGNORE INTO meta(key, value) VALUES('paper_start', ?)").ru
 ensureTrustTables(db);
 // Dec 13, 2026: the admin trust list starts over with Loco only.
 setTrustListOnce(db, "admin_trust_reset_2026_12_13", [{ address: "0xf97ad6704baec104d00b88e0c157e2b7b3a1ddd1", note: "Loco" }],
+  (...a: unknown[]) => console.log(...a));
+// Dec 13, 2026: 0xa26b (ANT trader) joins the admin trust list.
+addTrustOnce(db, "admin_trust_add_2026_12_13_a26b", [{ address: "0xa26b1dbe4890fb19d1b94e35bc7f612ecb892f4a", note: "ANT 0xa26b" }],
   (...a: unknown[]) => console.log(...a));
 ensureFreshColumns(db);
 ensureExitShadow(db);
