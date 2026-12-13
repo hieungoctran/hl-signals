@@ -84,10 +84,10 @@ export const FRESH_RULES: FreshRule[] = [
   { id: "fresh:crypto:top5", noStop: true, market: "crypto", topOnly: false, minFill: 0.8, minTraders: 11, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R (no stop).
-  // Crypto trust is off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
+  // Both are off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
   { id: "fresh:crypto:trust", off: true, trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
     maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder" },
-  { id: "fresh:stocks:trust", trust: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
+  { id: "fresh:stocks:trust", off: true, trust: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
     maxSameSide: 0, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
   // Retired Dec 11, 2026 (replaced by v2): open trades run to their exits.
   { id: "fresh:crypto:v1", off: true, market: "crypto", topOnly: true, minTraders: 8, minBias: 0.5, freshH: 12, minFresh: 2, minFreshBias: 0.9, maxSameSide: 8, tpK: 0.5, slK: 1, maxH: 0, exit: "ladder",
