@@ -70,3 +70,28 @@ export function takeAdminActions(db: DatabaseSync, now = Date.now()): { id: numb
     udb?.close();
   }
 }
+
+/**
+ * One time (Dec 13, 2026): the admin trust list becomes only these wallets (Loco first). Written to users.db, where the
+ * web keeps the list; done once per key (meta in hl.db), and retried next start if users.db can't be written.
+ */
+export function setTrustListOnce(db: DatabaseSync, key: string, wallets: { address: string; note: string }[], log: (...a: unknown[]) => void, now = Date.now()) {
+  if (db.prepare("SELECT 1 FROM meta WHERE key = ?").get(key)) return;
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB);
+    udb.exec("PRAGMA busy_timeout = 5000");
+    udb.exec(`CREATE TABLE IF NOT EXISTS admin_trust (address TEXT PRIMARY KEY, note TEXT, by_user TEXT NOT NULL, at INTEGER NOT NULL)`);
+    udb.exec("BEGIN");
+    const removed = udb.prepare("DELETE FROM admin_trust").run().changes;
+    for (const w of wallets) udb.prepare("INSERT INTO admin_trust(address, note, by_user, at) VALUES(?,?,?,?)").run(w.address.toLowerCase(), w.note, "system", now);
+    udb.exec("COMMIT");
+    db.prepare("INSERT INTO meta(key, value) VALUES(?, ?)").run(key, String(now));
+    log(`admin trust list reset: ${removed} removed, now ${wallets.map((w) => w.note).join(", ")}`);
+  } catch (e) {
+    try { udb?.exec("ROLLBACK"); } catch { /* not in a transaction */ }
+    log("admin trust list reset failed, will retry:", (e as Error).message);
+  } finally {
+    udb?.close();
+  }
+}

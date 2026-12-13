@@ -51,6 +51,11 @@ export type FreshRule = {
   /** Admin trust: no consensus check; every new position an admin-trusted wallet opens or flips is entered
    * (meta.admin_trust, see worker/admin-trust.ts), and the trade closes when that wallet closes or flips. */
   trust?: boolean;
+  /** Admin trust dip: enter on the side an admin-trusted wallet holds once that position is down pct or more from the
+   * wallet's own average entry. After a close, the wallet must come back to half that loss before the coin is entered again. */
+  trustDip?: { pct: number };
+  /** Target exit: take profit at +tpK × vol or at +tpPct of the price, whichever is nearer. */
+  tpPct?: number;
   /** Only these sides are entered (1 long, -1 short). A signal on another side is only shown in Watching Pro Trade. */
   sides?: number[];
   tpK: number; slK: number;
@@ -82,7 +87,13 @@ export const FRESH_RULES: FreshRule[] = [
   // holding the coin (more than 10); more than half of them (by head count) on one side, and on that side a trader rated
   // 95+ is down 10% or more from their entry. Long or short; like stocks: +0.5R target, no stop (held to watch).
   { id: "fresh:crypto:top5", noStop: true, market: "crypto", topOnly: false, minFill: 0.8, minTraders: 11, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
-    underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, slK: 1, maxH: 0, exit: "target" },
+    underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
+  // Admin trust dip (Dec 13, 2026): an admin-trusted wallet's position is down 2%+ from its own entry: enter its side,
+  // take profit at +1%, no stop. Every coin of every trusted wallet.
+  { id: "fresh:crypto:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+    minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
+  { id: "fresh:stocks:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+    minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
   // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R (no stop).
   // Both are off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
   { id: "fresh:crypto:trust", off: true, trust: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0, minFresh: 0, minFreshBias: 0,
@@ -117,8 +128,9 @@ export const STAR_RULE = { id: "star:crypto:v1", market: "crypto" as Market, mom
 /** Stop and target for a new trade at px. Ladder trades show the first rung (+1R) as their target. */
 function levels(rule: FreshRule, side: number, px: number, vol: number) {
   const stop = px * (1 - side * rule.slK * vol);
-  const target = rule.exit === "ladder" ? px * (1 + side * LADDER.start * rule.slK * vol) : px * (1 + side * rule.tpK * vol);
-  return { stop, target, rr: rule.exit === "ladder" ? LADDER.start : rule.tpK / rule.slK };
+  const tp = Math.min(rule.tpK * vol, rule.tpPct ?? Infinity); // the nearer of +tpK R and +tpPct
+  const target = rule.exit === "ladder" ? px * (1 + side * LADDER.start * rule.slK * vol) : px * (1 + side * tp);
+  return { stop, target, rr: rule.exit === "ladder" ? LADDER.start : tp / (rule.slK * vol) };
 }
 
 export function ensureFreshColumns(db: DatabaseSync) {
@@ -395,7 +407,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const key = `${rule.id}|${coin}`;
         // A rule with a side filter is checked even while the coin is taken, so its watch-only row stays current.
         if (openKey.has(key) && !rule.sides) continue;
-        if (rule.off || rule.trust) continue; // retired, or admin trust (entered below)
+        if (rule.off || rule.trust || rule.trustDip) continue; // retired, or admin trust (entered below)
         let counted: typeof list, bias: number, side: number, fresh = 0;
         let vol: number | null | undefined;
         if (rule.recent) {
@@ -500,6 +512,34 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const lv = levels(rule, side, px, vol);
         const ctx = JSON.stringify({ ev: e.id, trust: e.address, ...entryContext(db, e.coin, now, vol, [{ score: 1, trust: null }], side, 1) });
         insert.run(rule.id, e.coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, 1, 1, px, px, lv.stop, ctx);
+        opened++;
+      }
+    }
+
+    // Admin trust dip: a trusted wallet's open position is down trustDip.pct or more from its own average entry.
+    if (trusted.length) {
+      const holds = db.prepare("SELECT 1 FROM setups WHERE params_id = ? AND coin = ? AND state = 'entry' LIMIT 1");
+      const lastOwn = db.prepare("SELECT MAX(closed_at) t FROM setups WHERE params_id = ? AND coin = ? AND state = 'closed'");
+      for (const p of db.prepare(`SELECT address, coin, szi, entry_px FROM positions WHERE szi != 0 AND entry_px > 0
+          AND address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; coin: string; szi: number; entry_px: number }[]) {
+        const rule = FRESH_RULES.find((x) => x.trustDip && !x.off && x.market === marketOf(p.coin));
+        const px = prices.get(p.coin), side = sgn(p.szi);
+        if (!rule?.trustDip || !px || !side) continue;
+        const loss = side * (px / p.entry_px - 1);
+        if (loss > -rule.trustDip.pct) continue;
+        if (holds.get(rule.id, p.coin) || coinTaken.get(p.coin, rule.id, ...shownIds)) continue;
+        const pts = histStmt.all(p.coin, now - 24 * HOUR) as { ts: number; px: number }[];
+        // After our last close here, the wallet must have come back to half the trigger loss: a new dip, not the same one.
+        const since = (lastOwn.get(rule.id, p.coin) as { t: number | null }).t;
+        if (since) {
+          const back = (histStmt.all(p.coin, since) as { ts: number; px: number }[]).some((q) => side * (q.px / p.entry_px - 1) > -rule.trustDip!.pct / 2);
+          if (!back) continue;
+        }
+        const vol = dailyVol(pts, now);
+        if (!vol) continue;
+        const lv = levels(rule, side, px, vol);
+        const ctx = JSON.stringify({ trust: p.address, walletEntry: p.entry_px, walletLoss: loss, ...entryContext(db, p.coin, now, vol, [{ score: 1, trust: null }], side, 1) });
+        insert.run(rule.id, p.coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, 1, 1, px, px, lv.stop, ctx);
         opened++;
       }
     }

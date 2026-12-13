@@ -32,7 +32,7 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
 };
 
 /** Crypto rules held with no stop, like every stocks rule (worker/fresh-rules.ts noStop). */
-const NO_STOP = new Set(["fresh:crypto:top5"]);
+const NO_STOP = new Set(["fresh:crypto:top5", "fresh:crypto:trustdip"]);
 
 /** How often the board reloads; the worker manages Alerts trades every 10s. */
 const REFRESH_MS = 10_000;
