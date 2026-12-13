@@ -81,6 +81,9 @@ export function startTelegram(db: DatabaseSync, log: (...a: unknown[]) => void) 
     finally { running = false; }
   };
   setInterval(run, TICK_MS);
-  void run();
+  // One message per worker start, so a wrong token or chat id shows up right away (in the channel or in the log).
+  send(token, chat, "✅ OtterSpeed Alerts connected. New Alerts trades will be posted here when they open and close.")
+    .then(() => log("telegram: connected message sent"), (e) => log("telegram failed:", (e as Error).message))
+    .finally(() => void run());
   log("telegram: posting Alerts trades");
 }
