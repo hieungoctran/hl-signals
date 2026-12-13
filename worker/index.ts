@@ -65,6 +65,8 @@ setTrustListOnce(db, "admin_trust_reset_2026_12_13", [{ address: "0xf97ad6704bae
 // Dec 13, 2026: 0xa26b (ANT trader) joins the admin trust list.
 addTrustOnce(db, "admin_trust_add_2026_12_13_a26b", [{ address: "0xa26b1dbe4890fb19d1b94e35bc7f612ecb892f4a", note: "ANT 0xa26b" }],
   (...a: unknown[]) => console.log(...a));
+addTrustOnce(db, "admin_trust_add_2026_12_13_11ee", [{ address: "0x11eee2e0a613af4f636e23ff295e2dac6a191d1d", note: "NEAR 0x11ee" }],
+  (...a: unknown[]) => console.log(...a));
 ensureFreshColumns(db);
 ensureExitShadow(db);
 ensureReportTable(db);
