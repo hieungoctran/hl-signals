@@ -25,19 +25,27 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const px = (x: number) => (x >= 1000 ? x.toLocaleString("en-US", { maximumFractionDigits: 1 }) : String(+x.toPrecision(5)));
 const name = (t: Trade) => `${t.coin.startsWith("xyz:") ? t.coin.slice(4) : t.coin}${t.coin.startsWith("xyz:") ? " (stock)" : ""}`;
 const rule = (id: string) => RULE[id] ?? id.replace(/^fresh:/, "");
+/** Sizing shown in the posts: risk RISK of the balance per trade, 1R = the trade's reference stop (stop0), as the paper account. */
+const RISK = 0.01, EXAMPLE = 1000;
+const usd0 = (x: number) => `$${x.toLocaleString("en-US", { maximumFractionDigits: x < 100 ? 2 : 0 })}`;
+const rDist = (t: Trade) => (t.stop0 && t.stop0 !== t.entry ? Math.abs(t.entry - t.stop0) / t.entry : null);
 
 export function openMessage(t: Trade) {
   const dir = t.side > 0 ? "🟢 LONG" : "🔴 SHORT";
   const tp = t.target ? `${px(t.target)} (${((t.side * (t.target / t.entry - 1)) * 100).toFixed(2)}%)` : "—";
-  return `${dir} <b>${esc(name(t))}</b>\nEntry: <b>${px(t.entry)}</b>\nTake profit: ${tp}\nStop: none (held)\nRule: ${esc(rule(t.params_id))}\n<a href="https://otterspeed.com/app/alerts">otterspeed.com/app/alerts</a>`;
+  const d = rDist(t);
+  const size = d ? `\nSize: risk 1% of balance = position <b>${((RISK / d) * 100).toFixed(0)}%</b> of balance (e.g. ${usd0(EXAMPLE)}: ${usd0(EXAMPLE * RISK)} risk, ${usd0((EXAMPLE * RISK) / d)} position; 1R = ${(d * 100).toFixed(2)}%)` : "";
+  return `${dir} <b>${esc(name(t))}</b>\nEntry: <b>${px(t.entry)}</b>\nTake profit: ${tp}\nStop: none (held)${size}\nRule: ${esc(rule(t.params_id))}\n<a href="https://otterspeed.com/app/alerts">otterspeed.com/app/alerts</a>`;
 }
 
 export function closeMessage(t: Trade) {
   const ret = t.ret ?? 0;
-  const r = t.stop0 && t.stop0 !== t.entry ? ret / (Math.abs(t.entry - t.stop0) / t.entry) : null;
+  const d = rDist(t), r = d ? ret / d : null;
   const icon = ret > 0 ? "✅" : ret < 0 ? "❌" : "➖";
   return `${icon} <b>${esc(name(t))}</b> ${t.side > 0 ? "Long" : "Short"} closed: <b>${ret >= 0 ? "+" : ""}${(ret * 100).toFixed(2)}%</b>${r != null ? ` (${r >= 0 ? "+" : ""}${r.toFixed(2)}R)` : ""}\n` +
-    `${esc(OUTCOME[t.outcome ?? ""] ?? t.outcome ?? "Closed")} · ${px(t.entry)} → ${t.exit != null ? px(t.exit) : "—"}\nRule: ${esc(rule(t.params_id))}`;
+    `${esc(OUTCOME[t.outcome ?? ""] ?? t.outcome ?? "Closed")} · ${px(t.entry)} → ${t.exit != null ? px(t.exit) : "—"}\n` +
+    (r != null ? `At 1% risk: ${r >= 0 ? "+" : ""}${(r * RISK * 100).toFixed(2)}% of balance (e.g. ${usd0(EXAMPLE)}: ${r >= 0 ? "+" : "-"}${usd0(Math.abs(r * RISK * EXAMPLE))})\n` : "") +
+    `Rule: ${esc(rule(t.params_id))}`;
 }
 
 async function send(token: string, chat: string, text: string) {
