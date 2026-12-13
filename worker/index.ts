@@ -5,6 +5,7 @@
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { clearClosedOnce, closeAllNow, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { botAdminAction, startBot } from "./bot.ts";
 import { addTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
@@ -324,6 +325,7 @@ const streamPx = new Map<string, number>();
 /** Requests an admin made on the web (close the basket now), run before the rules manage the trades. */
 function runAdminActions() {
   for (const a of takeAdminActions(db)) {
+    if (botAdminAction(db, a.action)) { log(`admin ${a.by_user}: ${a.action}`); continue; }
     if (a.action === "close_basket") log(`admin ${a.by_user}: basket closed by hand, ${closeAllNow(db, tx)} trades`);
     const one = /^close_trade:(\d+)$/.exec(a.action);
     if (one) log(`admin ${a.by_user}: trade #${one[1]} closed by hand (${closeAllNow(db, tx, Date.now(), Number(one[1]))} closed)`);
@@ -709,6 +711,7 @@ function planCycle(): Job[] {
 async function main() {
   log("HL Signals worker starting");
   loadOpenSignals();
+  startBot(db, log); // Hyperliquid bot: off unless HL_BOT_MODE is dry or live
   // Resume at the pace that worked last time.
   const saved = db.prepare("SELECT value FROM meta WHERE key='request_gap_ms'").get() as { value: string } | undefined;
   if (saved) requestGap = Math.min(MAX_GAP_MS, Math.max(REQUEST_GAP_MS, Number(saved.value)));

@@ -454,3 +454,8 @@ export function statsSince() {
 export function allUsersForTiers(): User[] {
   return usersDb().prepare("SELECT id, username, email, created_at, trial_ends_at, premium_until FROM users").all() as User[];
 }
+
+/** Ask the worker to pause, resume or close everything in the Hyperliquid bot (worker/bot.ts). */
+export function requestBotAction(by: string, action: "bot_pause" | "bot_resume" | "bot_close_all"): number {
+  return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES(?, ?, ?)").run(action, by, Date.now()).lastInsertRowid);
+}

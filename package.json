@@ -15,9 +15,11 @@
     "fresh:report": "node worker/fresh-report.ts"
   },
   "dependencies": {
+    "@nktkas/hyperliquid": "0.33.3",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "viem": "2.58.13"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

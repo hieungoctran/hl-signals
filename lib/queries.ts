@@ -451,3 +451,18 @@ export function getBasketStudy(): BasketStudy | null {
   const db = getDb();
   return db ? basketStudy(db) : null;
 }
+
+export type BotTrade = {
+  setup_id: number; mode: string; coin: string; side: number; rule: string | null; state: string; at: number;
+  sz: number | null; entry: number | null; tp: number | null; sl: number | null; closed_at: number | null; exit: number | null; pnl: number | null; reason: string | null;
+};
+/** Admin: the Hyperliquid bot's status (meta.bot_status, written by worker/bot.ts) and its latest trades. */
+export function getBot(): { status: Record<string, unknown> | null; trades: BotTrade[] } {
+  if (!getDb()) return { status: null, trades: [] };
+  const raw = one<{ value: string }>("SELECT value FROM meta WHERE key = 'bot_status'")?.value;
+  const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'bot_orders'")?.n;
+  return {
+    status: raw ? JSON.parse(raw) : null,
+    trades: has ? all<BotTrade>("SELECT * FROM bot_orders ORDER BY (state = 'open') DESC, COALESCE(closed_at, at) DESC LIMIT 40") : [],
+  };
+}

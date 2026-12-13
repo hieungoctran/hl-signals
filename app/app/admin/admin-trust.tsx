@@ -21,7 +21,7 @@ export function AdminTrust() {
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     const j = await post(address, true, note);
-    if (j.ok) { setWallets(j.wallets ?? []); setAddress(""); setNote(""); setMsg("Marked. Its next new position becomes an entry signal."); }
+    if (j.ok) { setWallets(j.wallets ?? []); setAddress(""); setNote(""); setMsg("Marked. Its positions are watched from the next round."); }
     else setMsg(`Error: ${j.error}`);
   };
   const remove = async (w: W) => {
@@ -34,7 +34,7 @@ export function AdminTrust() {
     <div className="space-y-3">
       <div>
         <h2 className="text-lg font-bold tracking-tight">Admin trust wallets</h2>
-        <p className="text-sm text-muted">Every new position one of these wallets opens (or flips) is entered on the Alerts board right away, crypto or stocks, long or short. The trade closes when the wallet closes or flips, or at its stop.</p>
+        <p className="text-sm text-muted">When a position one of these wallets holds is down past its threshold (2% unless set per wallet in worker/fresh-rules.ts), the Alerts board enters the same side, crypto or stocks, with a +1% target.</p>
       </div>
       <form onSubmit={add} className="flex flex-wrap gap-2">
         <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="0x… wallet address" required
