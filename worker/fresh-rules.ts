@@ -23,10 +23,11 @@ export const REENTRY_NEW = 3;
 export const BASKET_R = 3;
 
 /** Admin trust dip, per wallet (Dec 13, 2026, from each wallet's 14-day stock trades): enter when its position is down
- * between pct and maxPct. A trusted wallet not listed here uses the rule's own trustDip band (2% to 5%). */
-export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct: number }> = {
-  "0x8a9b3e56ddfb5c4a2a348a505d77208e8fcf6654": { pct: 0.01, maxPct: 0.02 }, // index trader: rarely down past 2%
-  "0xac142fee46f8dacbfef23e1e41d79f1f7233487e": { pct: 0.03, maxPct: 0.06 }, // NVDA: dips under 3% are noise for it
+ * pct or more (no upper limit since Dec 13, 2026: a deeper loss is entered too). A trusted wallet not listed here uses
+ * the rule's own trustDip (2%). */
+export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }> = {
+  "0x8a9b3e56ddfb5c4a2a348a505d77208e8fcf6654": { pct: 0.01 }, // index trader: rarely down past 2%
+  "0xac142fee46f8dacbfef23e1e41d79f1f7233487e": { pct: 0.03 }, // NVDA: dips under 3% are noise for it
 };
 
 export type FreshRule = {
@@ -95,11 +96,11 @@ export const FRESH_RULES: FreshRule[] = [
   // 95+ is down 10% or more from their entry. Long or short; like stocks: +0.5R target, no stop (held to watch).
   { id: "fresh:crypto:top5", noStop: true, market: "crypto", topOnly: false, minFill: 0.8, minTraders: 11, minBias: 0, crowdShare: 0.5, freshH: 24, minFresh: 0, minFreshBias: 0, maxSameSide: 0,
     underwater: { n: 1, pct: 0.1, minScore: 0.95 }, tpK: 0.5, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
-  // Admin trust dip (Dec 13, 2026): an admin-trusted wallet's position is down 2% to 5% from its own entry: enter its side,
+  // Admin trust dip (Dec 13, 2026): an admin-trusted wallet's position is down 2%+ (per-wallet threshold) from its own entry: enter its side,
   // take profit at +1%, no stop. Every coin of every trusted wallet.
-  { id: "fresh:crypto:trustdip", trustDip: { pct: 0.02, maxPct: 0.05 }, noStop: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+  { id: "fresh:crypto:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
     minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
-  { id: "fresh:stocks:trustdip", trustDip: { pct: 0.02, maxPct: 0.05 }, noStop: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+  { id: "fresh:stocks:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
     minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
   // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R (no stop).
   // Both are off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
@@ -534,7 +535,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         if (!rule?.trustDip || !px || !side) continue;
         const band = TRUST_DIP_WALLETS[p.address] ?? rule.trustDip;
         const loss = side * (px / p.entry_px - 1);
-        if (loss > -band.pct || (band.maxPct && loss < -band.maxPct)) continue; // inside the wallet's band (default -2% to -5%)
+        if (loss > -band.pct || (band.maxPct && loss < -band.maxPct)) continue; // at least the wallet's threshold (default -2%)
         if (holds.get(rule.id, p.coin) || coinTaken.get(p.coin, rule.id, ...shownIds)) continue;
         const pts = histStmt.all(p.coin, now - 24 * HOUR) as { ts: number; px: number }[];
         // After our last close here, the wallet must have come back to half the trigger loss: a new dip, not the same one.
