@@ -28,6 +28,7 @@ export const BASKET_R = 3;
 export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }> = {
   "0x8a9b3e56ddfb5c4a2a348a505d77208e8fcf6654": { pct: 0.01 }, // index trader: rarely down past 2%
   "0xac142fee46f8dacbfef23e1e41d79f1f7233487e": { pct: 0.03 }, // NVDA: dips under 3% are noise for it
+  "0xa26b1dbe4890fb19d1b94e35bc7f612ecb892f4a": { pct: 0.015 }, // ANT: most orders dip under 0.3%; at -1.5% all 6 hit +1%
 };
 
 export type FreshRule = {
