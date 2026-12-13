@@ -6,6 +6,7 @@ import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { clearClosedOnce, closeAllNow, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { botAdminAction, startBot } from "./bot.ts";
+import { startTelegram } from "./telegram.ts";
 import { addTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
@@ -712,6 +713,7 @@ async function main() {
   log("HL Signals worker starting");
   loadOpenSignals();
   startBot(db, log); // Hyperliquid bot: off unless HL_BOT_MODE is dry or live
+  startTelegram(db, log); // Alerts trades to a Telegram channel: off unless TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set
   // Resume at the pace that worked last time.
   const saved = db.prepare("SELECT value FROM meta WHERE key='request_gap_ms'").get() as { value: string } | undefined;
   if (saved) requestGap = Math.min(MAX_GAP_MS, Math.max(REQUEST_GAP_MS, Number(saved.value)));
