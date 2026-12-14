@@ -69,7 +69,9 @@ export type FreshRule = {
   trust?: boolean;
   /** Admin trust dip: enter on the side an admin-trusted wallet holds once that position is down pct or more from the
    * wallet's own average entry. After a close, the wallet must come back to half that loss before the coin is entered again. */
-  trustDip?: { pct: number; maxPct?: number }; // maxPct: not deeper than this (a dip, not a position already deep in loss)
+  trustDip?: { pct: number; maxPct?: number };
+  /** Admin pick: entered only when an admin picks a Watching Pro Trade row (pickTrade), never by the rules. */
+  pick?: boolean; // maxPct: not deeper than this (a dip, not a position already deep in loss)
   /** Target exit: take profit at +tpK × vol or at +tpPct of the price, whichever is nearer. */
   tpPct?: number;
   /** Only these sides are entered (1 long, -1 short). A signal on another side is only shown in Watching Pro Trade. */
@@ -109,6 +111,12 @@ export const FRESH_RULES: FreshRule[] = [
   { id: "fresh:crypto:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
     minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
   { id: "fresh:stocks:trustdip", trustDip: { pct: 0.02 }, noStop: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+    minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
+  // Admin pick (Dec 14, 2026): an admin picks a ★ row in Watching Pro Trade; entered at market on the top trader's side,
+  // take profit at +1%, no stop (breakeven exit and basket TP apply).
+  { id: "fresh:crypto:pick", pick: true, noStop: true, market: "crypto", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
+    minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
+  { id: "fresh:stocks:pick", pick: true, noStop: true, market: "stocks", topOnly: false, minTraders: 0, minBias: 0, freshH: 0,
     minFresh: 0, minFreshBias: 0, maxSameSide: 0, tpK: 99, tpPct: 0.01, slK: 1, maxH: 0, exit: "target" },
   // Admin trust wallets (Dec 11, 2026): long or short, crypto on the ladder, stocks at +0.5R (no stop).
   // Both are off since Dec 13, 2026 (one wallet alone was too thin a reason): no new trades.
@@ -252,6 +260,35 @@ export function closeAllNow(db: DatabaseSync, tx: (fn: () => void) => void, now 
   const close = db.prepare("UPDATE setups SET state='closed', closed_at=?, exit_px=?, outcome='manual_close', ret=? WHERE id=?");
   tx(() => { for (const r of rows) close.run(now, r.px, r.side * (r.px / r.entry - 1), r.id); });
   return rows.length;
+}
+
+/**
+ * Admin pick: open an Alerts trade on a Watching Pro Trade row (a top trader still holding coin on side), at market.
+ * Refused for a blocked coin, a coin with an open Alerts trade, or a row no longer on watch. Returns why, or the trade id.
+ */
+export function pickTrade(db: DatabaseSync, tx: (fn: () => void) => void, coin: string, side: number, by: string, now = Date.now()): string {
+  const market = marketOf(coin);
+  const rule = FRESH_RULES.find((x) => x.pick && !x.off && x.market === market);
+  if (!rule || (side !== 1 && side !== -1)) return "no pick rule for " + coin;
+  if (BLOCKED_COINS.has(coin)) return coin + " is blocked";
+  const shown = FRESH_RULES.map((r) => r.id);
+  if (db.prepare(`SELECT 1 FROM setups WHERE coin = ? AND state = 'entry' AND params_id IN (${shown.map(() => "?").join(",")})`).get(coin, ...shown))
+    return coin + " already has an open trade";
+  const star = db.prepare("SELECT COUNT(DISTINCT address) n FROM star_watch WHERE coin = ? AND side = ? AND ended_at IS NULL").get(coin, side) as { n: number };
+  if (!star?.n) return coin + " is no longer on watch on that side";
+  const px = (db.prepare("SELECT mark_px FROM prices WHERE coin = ? AND mark_px > 0").get(coin) as { mark_px: number } | undefined)?.mark_px;
+  if (!px) return "no price for " + coin;
+  const vol = dailyVol(db.prepare("SELECT ts, px FROM price_hist WHERE coin = ? AND ts >= ? ORDER BY ts").all(coin, now - 24 * HOUR) as
+    { ts: number; px: number }[], now) ?? 0.03;
+  const lv = levels(rule, side, px, vol);
+  const ctx = JSON.stringify({ pick: by, ...entryContext(db, coin, now, vol, [], side, star.n) });
+  let id = 0;
+  tx(() => {
+    id = Number(db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
+      stop, target, rr, crowd, adders, hi, lo, stop0, ctx) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(rule.id, coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, star.n, star.n, px, px, lv.stop, ctx).lastInsertRowid);
+  });
+  return `#${id} ${coin} ${side > 0 ? "long" : "short"} at ${px}`;
 }
 
 /**
@@ -426,7 +463,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         const key = `${rule.id}|${coin}`;
         // A rule with a side filter is checked even while the coin is taken, so its watch-only row stays current.
         if (openKey.has(key) && !rule.sides) continue;
-        if (rule.off || rule.trust || rule.trustDip) continue; // retired, or admin trust (entered below)
+        if (rule.off || rule.trust || rule.trustDip || rule.pick) continue; // retired, admin trust (entered below) or admin pick
         let counted: typeof list, bias: number, side: number, fresh = 0;
         let vol: number | null | undefined;
         if (rule.recent) {

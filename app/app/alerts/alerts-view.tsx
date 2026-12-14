@@ -33,7 +33,7 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
 };
 
 /** Crypto rules held with no stop, like every stocks rule (worker/fresh-rules.ts noStop). */
-const NO_STOP = new Set(["fresh:crypto:top5", "fresh:crypto:trustdip"]);
+const NO_STOP = new Set(["fresh:crypto:top5", "fresh:crypto:trustdip", "fresh:crypto:pick"]);
 
 /** How often the board reloads; the worker manages Alerts trades every 10s. */
 const REFRESH_MS = 10_000;
@@ -249,6 +249,20 @@ function CloseTradeButton({ id, coin }: { id: number; coin: string }) {
     className="rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-muted hover:border-short hover:text-short">{state === "error" ? "Retry" : "Close"}</button>;
 }
 
+/** Admin only, on a Watching Pro Trade row: enter it as an Alerts trade at market, on the top trader's side (+1% target, no stop). */
+function PickTradeButton({ coin, side, px }: { coin: string; side: number; px: number | null }) {
+  const [state, setState] = useState<"idle" | "sent" | "error">("idle");
+  if (state === "sent") return <span className="text-[11px] text-muted">picking…</span>;
+  const name = coin.replace("xyz:", "");
+  const pick = async () => {
+    if (!confirm(`Pick ${name} ${side > 0 ? "LONG" : "SHORT"} at market${px ? ` (~${price(px)})` : ""}? It opens an Alerts trade: +1% target, no stop. It goes to Telegram and the bot.`)) return;
+    const res = await fetch("/api/admin/pick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ coin, side }) });
+    setState(res.ok ? "sent" : "error");
+  };
+  return <button type="button" onClick={pick} title="Admin: enter this trade now as an Alerts trade"
+    className="rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-muted hover:border-violet-fg hover:text-violet-fg">{state === "error" ? "Retry" : "Pick"}</button>;
+}
+
 /** Admin only, under the open entries: close all of them at market now, profit or loss (the worker does it in a few seconds). */
 function CloseBasketRow({ n }: { n: number }) {
   const [state, setState] = useState<"idle" | "sent" | "error">("idle");
@@ -326,7 +340,7 @@ function StarBoardRow({ r, admin }: { r: StarRow; admin: boolean }) {
     <tr className="group border-t border-line hover:bg-surface-2/60">
       <TimeCell t={r.at} title="When the top trader opened it" />
       <C col="symbol">
-        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} /></span>
+        <span className="flex min-w-0 items-center gap-2 sm:gap-3"><TickerLink coin={r.coin} /><RowTradeButton coin={r.coin} />{admin && <PickTradeButton coin={r.coin} side={r.side} px={r.mark_px} />}</span>
       </C>
       <PriceCell px={r.mark_px} prev={r.prev_day_px} />
       <C col="status">

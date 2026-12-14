@@ -4,7 +4,7 @@
 // Run: node worker/index.ts
 import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
-import { clearClosedOnce, closeAllNow, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
+import { clearClosedOnce, closeAllNow, pickTrade, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { botAdminAction, startBot } from "./bot.ts";
 import { startTelegram } from "./telegram.ts";
 import { addTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
@@ -330,6 +330,8 @@ function runAdminActions() {
     if (a.action === "close_basket") log(`admin ${a.by_user}: basket closed by hand, ${closeAllNow(db, tx)} trades`);
     const one = /^close_trade:(\d+)$/.exec(a.action);
     if (one) log(`admin ${a.by_user}: trade #${one[1]} closed by hand (${closeAllNow(db, tx, Date.now(), Number(one[1]))} closed)`);
+    const pick = /^pick:(-?1):(.+)$/.exec(a.action);
+    if (pick) log(`admin ${a.by_user}: pick ${pickTrade(db, tx, pick[2], Number(pick[1]), a.by_user)}`);
   }
 }
 

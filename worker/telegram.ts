@@ -7,6 +7,8 @@ const TICK_MS = 20_000;
 const RULE: Record<string, string> = {
   "fresh:crypto:top5": "Top trader down 10% + crowd",
   "fresh:stocks:top5": "Top trader down 10% + crowd",
+  "fresh:crypto:pick": "Admin pick",
+  "fresh:stocks:pick": "Admin pick",
   "fresh:crypto:trustdip": "Trust wallet dip",
   "fresh:stocks:trustdip": "Trust wallet dip",
 };

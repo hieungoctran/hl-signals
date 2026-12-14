@@ -261,6 +261,11 @@ export function requestTradeClose(by: string, id: number): number {
   return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES(?, ?, ?)").run(`close_trade:${id}`, by, Date.now()).lastInsertRowid);
 }
 
+/** Ask the worker to open an Alerts trade on a Watching Pro Trade row (admin pick), at market. */
+export function requestPick(by: string, coin: string, side: number): number {
+  return Number(usersDb().prepare("INSERT INTO admin_actions(action, by_user, at) VALUES(?, ?, ?)").run(`pick:${side}:${coin}`, by, Date.now()).lastInsertRowid);
+}
+
 export function isAdmin(u: Pick<User, "username" | "email"> | null): boolean {
   if (!u) return false;
   const list = (process.env.ADMIN_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
