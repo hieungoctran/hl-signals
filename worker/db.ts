@@ -195,6 +195,7 @@ export function openDb(): DatabaseSync {
   addColumn(db, "traders", "stock_account_value", "REAL");
   addColumn(db, "traders", "last_polled_xyz", "INTEGER");
   addColumn(db, "bt_runs", "mode", "TEXT DEFAULT 'absolute'");
+  addColumn(db, "setups", "be_at", "INTEGER"); // Alerts: when the trade was armed for a breakeven exit (held 8h+, under water)
   addColumn(db, "bt_candles", "high", "REAL");
   addColumn(db, "bt_candles", "low", "REAL");
   return db;

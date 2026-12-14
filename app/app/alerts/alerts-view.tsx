@@ -29,6 +29,7 @@ const CLOSED: Record<string, { label: string; cls: string }> = {
   closed_early: { label: "CLOSED", cls: "text-muted" },
   trader_exit: { label: "TRADER EXIT", cls: "text-muted" },
   manual_close: { label: "CLOSED", cls: "text-muted" },
+  breakeven: { label: "BREAKEVEN", cls: "text-muted" },
 };
 
 /** Crypto rules held with no stop, like every stocks rule (worker/fresh-rules.ts noStop). */
@@ -168,7 +169,7 @@ function PaperAccount({ p }: { p: Paper }) {
   const since = new Date(p.start).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const tiles: { label: string; value: React.ReactNode; hint: string }[] = [
     { label: "Balance", value: <span className={tone(ret)}>{usd(p.balance)}</span>, hint: `${pct(ret)} from ${usd(p.startBalance)}` },
-    { label: "Win rate", value: p.closed ? `${Math.round((p.wins / p.closed) * 100)}%` : "—", hint: `${p.wins} won · ${p.losses} lost` },
+    { label: "Win rate", value: p.wins + p.losses ? `${Math.round((p.wins / (p.wins + p.losses)) * 100)}%` : "—", hint: `${p.wins} won · ${p.losses} lost${p.even ? ` · ${p.even} breakeven` : ""}` },
     { label: "Closed P&L", value: <span className={tone(p.realized - p.startBalance)}>{usd(p.realized - p.startBalance, true)}</span>,
       hint: `${p.closed} trades · avg ${p.avgR === null ? "—" : `${p.avgR >= 0 ? "+" : ""}${p.avgR.toFixed(2)}R`}` },
     { label: "Running trades", value: <span className={tone(p.unrealized)}>{usd(p.unrealized, true)}</span>, hint: `${p.open} open · next risks ${usd(p.nextRisk)}` },

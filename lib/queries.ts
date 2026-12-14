@@ -360,7 +360,7 @@ export function getSetups() {
   const history = all<SetupRow>(`SELECT ${cols} FROM setups s LEFT JOIN prices pr ON pr.coin = s.coin
     WHERE s.entry_at IS NOT NULL AND ${live} ORDER BY s.entry_at DESC LIMIT 600`, ...LIVE_SETUP_IDS);
   const stats = all<SetupStats>(`SELECT params_id, COUNT(*) watched, SUM(entry_at IS NOT NULL) entries,
-      SUM(outcome IN ('hit_target','hit_stop','expired','closed_early','locked_profit','basket_tp')) closed, SUM(outcome IN ('hit_target','locked_profit')) target,
+      SUM(outcome IN ('hit_target','hit_stop','expired','closed_early','locked_profit','basket_tp','breakeven')) closed, SUM(outcome IN ('hit_target','locked_profit')) target,
       SUM(outcome = 'hit_stop') stop, SUM(ret > 0) wins, AVG(ret) avg_ret,
       SUM(ret_24h IS NOT NULL) n24, SUM(ret_24h > 0) w24, AVG(ret_24h) avg24
     FROM setups GROUP BY params_id ORDER BY params_id`);
@@ -372,7 +372,7 @@ export type Paper = {
   start: number; startBalance: number;
   /** Closed trades only; balance adds what the open trades make or lose at the last price. */
   realized: number; unrealized: number; balance: number;
-  closed: number; wins: number; losses: number; avgR: number | null; open: number;
+  closed: number; wins: number; losses: number; even: number; avgR: number | null; open: number; // even: breakeven exits (0R), neither won nor lost
   /** Dollars at risk on the next trade (1% of the realized balance). */
   nextRisk: number;
 };
@@ -400,7 +400,7 @@ function getPaper(): Paper | null {
     if (r.state === "closed" && r.closed_at) events.push({ t: r.closed_at, kind: 1, r });
   }
   events.sort((a, b) => a.t - b.t || b.kind - a.kind); // a close before an entry at the same moment
-  let realized = PAPER_START_BALANCE, unrealized = 0, wins = 0, losses = 0, open = 0, sumR = 0, nR = 0;
+  let realized = PAPER_START_BALANCE, unrealized = 0, wins = 0, losses = 0, even = 0, open = 0, sumR = 0, nR = 0;
   const risk = new Map<number, number>();
   for (const e of events) {
     if (e.kind === 0) { risk.set(e.r.id, realized * PAPER_RISK); continue; }
@@ -408,7 +408,7 @@ function getPaper(): Paper | null {
     if (R === null) continue;
     const pnl = risk.get(e.r.id)! * R;
     realized += pnl; sumR += R; nR++;
-    if (pnl > 0) wins++; else losses++;
+    if (pnl > 0) wins++; else if (pnl < 0 || e.r.outcome !== "breakeven") losses++; else even++;
   }
   for (const e of events) {
     if (e.kind !== 0 || e.r.state !== "entry") continue;
@@ -417,7 +417,7 @@ function getPaper(): Paper | null {
     if (R !== null) unrealized += risk.get(e.r.id)! * R;
   }
   return { start, startBalance: PAPER_START_BALANCE, realized, unrealized, balance: realized + unrealized,
-    closed: wins + losses, wins, losses, avgR: nR ? sumR / nR : null, open, nextRisk: realized * PAPER_RISK };
+    closed: wins + losses + even, wins, losses, even, avgR: nR ? sumR / nR : null, open, nextRisk: realized * PAPER_RISK };
 }
 
 /** The daily Alerts review (worker/daily-report.ts): a stored day, or a live preview when none is stored yet. */

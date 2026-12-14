@@ -12,7 +12,7 @@ const RULE: Record<string, string> = {
 };
 const OUTCOME: Record<string, string> = {
   hit_target: "Target hit", basket_tp: "Basket take-profit", manual_close: "Closed by admin", hit_stop: "Stopped out",
-  locked_profit: "Profit locked", expired: "Expired", trader_exit: "Trader exited",
+  locked_profit: "Profit locked", expired: "Expired", trader_exit: "Trader exited", breakeven: "Breakeven exit (held 8h+ under water)",
 };
 
 type Trade = { id: number; params_id: string; coin: string; side: number; entry: number; target: number | null; stop0: number | null;

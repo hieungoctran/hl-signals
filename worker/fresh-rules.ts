@@ -34,6 +34,9 @@ export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }>
 
 /** Coins the Alerts rules never enter (Dec 14, 2026: BTC, at the owner's request). Watching Pro Trade still shows them. */
 export const BLOCKED_COINS = new Set(["BTC"]);
+/** Breakeven exit (Dec 14, 2026): a trade held this long that is under water is armed; once armed, it closes at its
+ * entry price as soon as the price gets back there (outcome "breakeven"). Open trades included. */
+export const BREAKEVEN_AFTER_H = 8;
 
 export type FreshRule = {
   id: string; market: Market;
@@ -289,10 +292,10 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
 
   const ids = [...FRESH_RULES.map((r) => r.id), STAR_RULE.id];
   const openRows = db.prepare(`SELECT id, params_id rule, coin, side, entry_at opened_at, entry, target tp, stop sl,
-      COALESCE(stop0, stop) sl0, hi, lo, ctx FROM setups
+      COALESCE(stop0, stop) sl0, hi, lo, ctx, be_at FROM setups
     WHERE state = 'entry' AND params_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as
     { id: number; rule: string; coin: string; side: number; opened_at: number; entry: number; tp: number; sl: number;
-      sl0: number; hi: number | null; lo: number | null; ctx: string | null }[];
+      sl0: number; hi: number | null; lo: number | null; ctx: string | null; be_at: number | null }[];
   // One trade per rule and coin at a time, and none within 12h of the last entry (as in the backtest);
   // a trade closed by the basket take-profit does not block its coin: it may be entered again as soon as the rule fires.
   const openKey = new Set(openRows.map((r) => `${r.rule}|${r.coin}`));
@@ -323,6 +326,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
   const insert = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_at, entry, entry_lo, entry_hi,
     stop, target, rr, crowd, adders, hi, lo, stop0, ctx) VALUES(?,?,?,'entry',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   const range = db.prepare("UPDATE setups SET hi=?, lo=? WHERE id=?");
+  const armBe = db.prepare("UPDATE setups SET be_at=? WHERE id=?");
   const watch = db.prepare(`INSERT INTO setups(params_id, coin, side, state, watch_at, entry_lo, entry_hi, crowd_entry, crowd, adders, ctx)
     VALUES(?,?,?,'watching',?,?,?,?,?,?,?)`);
   const fill = db.prepare(`UPDATE setups SET state='entry', entry_at=?, entry=?, entry_lo=?, entry_hi=?, stop=?, target=?, rr=?, hi=?, lo=?, stop0=?
@@ -353,6 +357,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
       // how they play out. The stored stop stays as the 1R reference that R is measured against.
       if (rule.market !== "stocks" && !("noStop" in rule && rule.noStop) && s * (px - r.sl) <= 0) { outcome = s * (r.sl - r.entry) > 0 ? "locked_profit" : "hit_stop"; exit = r.sl; }
       else if (rule.exit === "target" && s * (px - r.tp) >= 0) { outcome = "hit_target"; exit = r.tp; }
+      else if (rule !== STAR_RULE && r.be_at && s * (px - r.entry) >= 0) { outcome = "breakeven"; exit = r.entry; }
       else if (rule.maxH > 0 && now - r.opened_at >= rule.maxH * HOUR) outcome = "expired";
       else if (rule.exit === "ladder") {
         // Move the stop up the ladder from the best price so far; target = the price where it next moves.
@@ -364,6 +369,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         trail.run(r.entry + s * stopR * R, r.entry + s * nextR * R, hi, lo, r.sl0, r.id);
       }
       else range.run(Math.max(r.hi ?? r.entry, px), Math.min(r.lo ?? r.entry, px), r.id); // best/worst price, for the report
+      if (!outcome && rule !== STAR_RULE && !r.be_at && now - r.opened_at >= BREAKEVEN_AFTER_H * HOUR && s * (px - r.entry) < 0) armBe.run(now, r.id);
       if (outcome) { close.run(now, exit, outcome, s * (exit / r.entry - 1), r.id); closed++; }
       else if (rule !== STAR_RULE && r.sl0 !== r.entry) basket.push({ id: r.id, side: s, entry: r.entry, px, r: (s * (px - r.entry)) / Math.abs(r.entry - r.sl0) });
     }
