@@ -32,6 +32,9 @@ export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }>
   "0x11eee2e0a613af4f636e23ff295e2dac6a191d1d": { pct: 0.05 }, // NEAR shorts: early, median dip -5%; at -5% all 7 hit +1%
 };
 
+/** Coins the Alerts rules never enter (Dec 14, 2026: BTC, at the owner's request). Watching Pro Trade still shows them. */
+export const BLOCKED_COINS = new Set(["BTC"]);
+
 export type FreshRule = {
   id: string; market: Market;
   topOnly: boolean;      // count only traders in the top 25% by score
@@ -496,7 +499,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           // Already at or past the wait price: enter now.
         }
         if (rule.maxSameSide && (sideCount.get(`${rule.id}|${side}`) ?? 0) >= rule.maxSameSide) continue;
-        if (coinTaken.get(coin, rule.id, ...shownIds)) continue;
+        if (BLOCKED_COINS.has(coin) || coinTaken.get(coin, rule.id, ...shownIds)) continue;
         const lv = levels(rule, side, px, vol);
         insert.run(rule.id, coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, counted.length, fresh, px, px, lv.stop, ctx);
         openKey.add(`${rule.id}|${coin}`);
@@ -515,7 +518,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           { id: number; address: string; coin: string; new_szi: number }[]) {
         const rule = FRESH_RULES.find((x) => x.trust && !x.off && x.market === marketOf(e.coin));
         const px = prices.get(e.coin), side = sgn(e.new_szi);
-        if (!rule || !px || !side || sgn(trustPos.get(`${e.address}|${e.coin}`) ?? 0) !== side) continue;
+        if (!rule || !px || !side || BLOCKED_COINS.has(e.coin) || sgn(trustPos.get(`${e.address}|${e.coin}`) ?? 0) !== side) continue;
         if (used.get(rule.id, `{"ev":${e.id},%`) || holds.get(rule.id, e.coin) || coinTaken.get(e.coin, rule.id, ...shownIds)) continue;
         const vol = dailyVol(histStmt.all(e.coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
         if (!vol) continue;
@@ -534,7 +537,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           AND address IN (${trusted.map(() => "?").join(",")})`).all(...trusted) as { address: string; coin: string; szi: number; entry_px: number }[]) {
         const rule = FRESH_RULES.find((x) => x.trustDip && !x.off && x.market === marketOf(p.coin));
         const px = prices.get(p.coin), side = sgn(p.szi);
-        if (!rule?.trustDip || !px || !side) continue;
+        if (!rule?.trustDip || !px || !side || BLOCKED_COINS.has(p.coin)) continue;
         const band = TRUST_DIP_WALLETS[p.address] ?? rule.trustDip;
         const loss = side * (px / p.entry_px - 1);
         if (loss > -band.pct || (band.maxPct && loss < -band.maxPct)) continue; // at least the wallet's threshold (default -2%)
