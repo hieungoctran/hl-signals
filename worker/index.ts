@@ -6,8 +6,9 @@ import { openDb } from "./db.ts";
 import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { clearClosedOnce, closeAllNow, pickTrade, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { botAdminAction, startBot } from "./bot.ts";
-import { startTelegram } from "./telegram.ts";
-import { addTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
+import { sendTrustReview, startTelegram } from "./telegram.ts";
+import { addTrustOnce, readTrustNotes, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
+import { ensureTrustReviewTable, reviewMessage, runTrustReview, type TrustReview } from "./trust-review.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
 import { ensureReportTable, runDailyReport } from "./daily-report.ts";
@@ -72,6 +73,7 @@ addTrustOnce(db, "admin_trust_add_2026_12_13_11ee", [{ address: "0x11eee2e0a613a
 ensureFreshColumns(db);
 ensureExitShadow(db);
 ensureReportTable(db);
+ensureTrustReviewTable(db);
 ensureReviewColumn(db);
 rerank(db); // stored stats, current formula
 // Traders scored from their fills per round (each costs ~3 API calls); the pool is the best candidates by ROI.
@@ -746,6 +748,11 @@ async function main() {
     if (lastLb && (pickDue || !tracked0)) selectTraders(true);
     try { if (runDailyReport(db)) log("daily report written"); } catch (e) { log("daily report failed:", (e as Error).message); }
     try { const n = reviewTrades(db); if (n) log(`entry review: ${n} trades`); } catch (e) { log("entry review failed:", (e as Error).message); }
+    try {
+      const tr = runTrustReview(db, readTrustNotes());
+      if (tr) log(`trust review: ${tr.suggestions.length} suggestions, ${tr.wallets.filter((w) => w.status !== "ok").length} wallets flagged`);
+    } catch (e) { log("trust review failed:", (e as Error).message); }
+    await sendTrustReview(db, (json) => reviewMessage(JSON.parse(json) as TrustReview), log);
 
     const started = Date.now();
     try { await refreshPrices(); } catch (e) { log("prices failed:", (e as Error).message); }

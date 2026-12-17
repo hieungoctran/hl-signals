@@ -25,6 +25,23 @@ export function readTrusted(): string[] | null {
   }
 }
 
+/** The marked wallets with their notes (for the daily trust review), or null when users.db can't be read. */
+export function readTrustNotes(): { address: string; note: string | null }[] | null {
+  if (!existsSync(USERS_DB)) return [];
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB, { readOnly: true });
+    udb.exec("PRAGMA busy_timeout = 2000");
+    if (!udb.prepare("SELECT 1 FROM sqlite_master WHERE name = 'admin_trust'").get()) return [];
+    return (udb.prepare("SELECT address, note FROM admin_trust ORDER BY at").all() as { address: string; note: string | null }[])
+      .map((r) => ({ address: r.address.toLowerCase(), note: r.note }));
+  } catch {
+    return null;
+  } finally {
+    udb?.close();
+  }
+}
+
 /** Keep the trusted wallets polled and the rest of the trust-only rows switched off. Returns the list in force. */
 export function syncTrusted(db: DatabaseSync, tx: (fn: () => void) => void, now = Date.now()): string[] {
   const list = readTrusted();

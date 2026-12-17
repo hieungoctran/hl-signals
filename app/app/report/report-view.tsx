@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Td, Th } from "@/components/ui";
 import type { DailyReport, MarketReport, Stats } from "@/worker/daily-report";
 import type { BasketStudy } from "@/worker/basket-study";
+import type { TrustReview } from "@/worker/trust-review";
+import { TrustReviewView } from "./trust-review";
 import { REASONS, VERDICTS, type ReviewAnalysis, type ReviewedTrade, type Verdict } from "@/worker/entry-review";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -184,7 +186,7 @@ function ReviewRow({ t }: { t: ReviewedTrade }) {
 
 type Props = { report: DailyReport | null; days: string[]; preview: boolean;
   reviews: { analysis: ReviewAnalysis; trades: ReviewedTrade[]; total: number; page: number; pages: number } | null; poorOnly: boolean; listOpen: boolean;
-  basket: BasketStudy | null };
+  basket: BasketStudy | null; trust: { review: TrustReview; preview: boolean } | null };
 
 function Basket({ b }: { b: BasketStudy }) {
   const name = (l: number) => (l ? `Rổ +${l}R` : "Chốt riêng");
@@ -218,7 +220,7 @@ function Box({ label, children }: { label: string; children: React.ReactNode }) 
   return <div className="rounded-xl border border-line p-3"><div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{label}</div>{children}</div>;
 }
 
-export function ReportView({ report, days, preview, reviews, poorOnly, listOpen, basket }: Props) {
+export function ReportView({ report, days, preview, reviews, poorOnly, listOpen, basket, trust }: Props) {
   if (!report) return <p className="text-sm text-muted">Chưa có dữ liệu.</p>;
   return (
     <div className="space-y-4">
@@ -234,6 +236,7 @@ export function ReportView({ report, days, preview, reviews, poorOnly, listOpen,
           </div>
         )}
       </div>
+      {trust && <TrustReviewView review={trust.review} preview={trust.preview} />}
       <Fold title="Rút kinh nghiệm" summary={`${report.notes.length} ghi chú`}>
         <ul className="list-disc space-y-1 pl-5 text-sm">{report.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
       </Fold>

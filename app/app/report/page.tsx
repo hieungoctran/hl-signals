@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { currentUser, isAdmin } from "@/lib/auth";
-import { getBasketStudy, getDailyReport, getEntryReviews } from "@/lib/queries";
+import { currentUser, isAdmin, listTrust } from "@/lib/auth";
+import { getBasketStudy, getDailyReport, getEntryReviews, getTrustReview } from "@/lib/queries";
 import { ReportView } from "./report-view";
 
 /** Daily review of the Alerts trades: admins only. */
@@ -11,5 +11,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
   const { day, rv, rp } = await searchParams;
   const poorOnly = rv === "poor";
   return <ReportView {...getDailyReport(day)} reviews={getEntryReviews(poorOnly, Number(rp) || 1)} poorOnly={poorOnly} basket={getBasketStudy()}
+    trust={getTrustReview(listTrust().map((t) => ({ address: t.address.toLowerCase(), note: t.note })), day)}
     listOpen={rv !== undefined || rp !== undefined} />;
 }

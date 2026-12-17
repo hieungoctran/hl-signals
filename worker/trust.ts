@@ -42,9 +42,9 @@ export function updateTrust(db: DatabaseSync, tx: (fn: () => void) => void, now 
     if (!volCache.has(coin)) volCache.set(coin, dailyVol(hist.all(coin, now - DAY) as { ts: number; px: number }[], now));
     return volCache.get(coin)!;
   };
-  // Live positions of followed traders, keyed address|coin.
+  // Live positions of followed traders and Admin trust wallets (active 2, graded for the daily trust review), keyed address|coin.
   const live = new Map((db.prepare(`SELECT p.address, p.coin, p.szi, p.opened_at, p.entry_px FROM positions p
-      JOIN traders t ON t.address = p.address AND t.active = 1 WHERE p.szi != 0`).all() as
+      JOIN traders t ON t.address = p.address AND t.active IN (1, 2) WHERE p.szi != 0`).all() as
     { address: string; coin: string; szi: number; opened_at: number | null; entry_px: number | null }[])
     .map((p) => [`${p.address}|${p.coin}`, p]));
 

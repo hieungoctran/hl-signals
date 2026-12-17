@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { FRESH_RULES } from "@/worker/fresh-rules";
 import { buildReport, type DailyReport } from "@/worker/daily-report";
 import { basketStudy, type BasketStudy } from "@/worker/basket-study";
+import { buildTrustReview, previousReview, type TrustReview } from "@/worker/trust-review";
 import { analyzeReviews, loadReviewed, type ReviewAnalysis, type ReviewedTrade } from "@/worker/entry-review";
 
 export type Status = {
@@ -465,4 +466,18 @@ export function getBot(): { status: Record<string, unknown> | null; trades: BotT
     status: raw ? JSON.parse(raw) : null,
     trades: has ? all<BotTrade>("SELECT * FROM bot_orders ORDER BY (state = 'open') DESC, COALESCE(closed_at, at) DESC LIMIT 40") : [],
   };
+}
+
+/** The daily trust review (worker/trust-review.ts): the stored one for a day, or a live preview when none is stored yet. */
+export function getTrustReview(trust: { address: string; note: string | null }[], day?: string): { review: TrustReview; preview: boolean } | null {
+  const db = getDb();
+  if (!db) return null;
+  const has = one<{ n: number }>("SELECT COUNT(*) n FROM sqlite_master WHERE name = 'trust_reviews'")?.n;
+  if (has) {
+    const row = day ? one<{ json: string }>("SELECT json FROM trust_reviews WHERE day = ?", day)
+      : one<{ json: string }>("SELECT json FROM trust_reviews ORDER BY day DESC LIMIT 1");
+    if (row) return { review: JSON.parse(row.json) as TrustReview, preview: false };
+  }
+  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  return { review: buildTrustReview(db, trust, has ? previousReview(db, today) : null), preview: true };
 }

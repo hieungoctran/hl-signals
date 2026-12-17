@@ -50,7 +50,7 @@ export function closeMessage(t: Trade) {
     `Rule: ${esc(rule(t.params_id))}`;
 }
 
-async function send(token: string, chat: string, text: string) {
+export async function send(token: string, chat: string, text: string) {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true }),
@@ -96,4 +96,17 @@ export function startTelegram(db: DatabaseSync, log: (...a: unknown[]) => void) 
     .then(() => log("telegram: connected message sent"), (e) => log("telegram failed:", (e as Error).message))
     .finally(() => void run());
   log("telegram: posting Alerts trades");
+}
+
+/**
+ * The daily trust review (worker/trust-review.ts) to a private admin chat: TELEGRAM_ADMIN_CHAT_ID (never the public
+ * channel: it names wallets). Sends the newest stored review once; a failed send is retried next round.
+ */
+export async function sendTrustReview(db: DatabaseSync, message: (json: string) => string, log: (...a: unknown[]) => void) {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim(), chat = process.env.TELEGRAM_ADMIN_CHAT_ID?.trim();
+  if (!token || !chat) return;
+  const row = db.prepare("SELECT day, json FROM trust_reviews ORDER BY day DESC LIMIT 1").get() as { day: string; json: string } | undefined;
+  if (!row || meta(db, "tg_trust_review") === row.day) return;
+  try { await send(token, chat, message(row.json)); setMeta(db, "tg_trust_review", row.day); log(`telegram: trust review ${row.day} sent to admin chat`); }
+  catch (e) { log("telegram trust review failed:", (e as Error).message); }
 }
