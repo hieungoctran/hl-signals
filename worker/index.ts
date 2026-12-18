@@ -7,7 +7,7 @@ import { scoreSetups, updateSetups } from "./setups-live.ts";
 import { clearClosedOnce, closeAllNow, pickTrade, resetAllOnce, ensureFreshColumns, resetAlertsOnce, updateFreshRules } from "./fresh-rules.ts";
 import { botAdminAction, startBot } from "./bot.ts";
 import { sendTrustReview, startTelegram } from "./telegram.ts";
-import { addTrustOnce, readTrustNotes, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
+import { addTrustOnce, readTrustNotes, removeTrustOnce, setTrustListOnce, syncTrusted, takeAdminActions } from "./admin-trust.ts";
 import { ensureTrustReviewTable, reviewMessage, runTrustReview, type TrustReview } from "./trust-review.ts";
 import { ensureTrustTables, updateTrust } from "./trust.ts";
 import { ensureExitShadow, updateExitShadow } from "./exit-shadow.ts";
@@ -69,6 +69,9 @@ setTrustListOnce(db, "admin_trust_reset_2026_12_13", [{ address: "0xf97ad6704bae
 addTrustOnce(db, "admin_trust_add_2026_12_13_a26b", [{ address: "0xa26b1dbe4890fb19d1b94e35bc7f612ecb892f4a", note: "ANT 0xa26b" }],
   (...a: unknown[]) => console.log(...a));
 addTrustOnce(db, "admin_trust_add_2026_12_13_11ee", [{ address: "0x11eee2e0a613af4f636e23ff295e2dac6a191d1d", note: "NEAR 0x11ee" }],
+  (...a: unknown[]) => console.log(...a));
+// Dec 18, 2026: 0x8a9b (index trader) leaves the admin trust list: index copies were the slowest (50% hit, 10h+ held).
+removeTrustOnce(db, "admin_trust_remove_2026_12_18_8a9b", [{ address: "0x8a9b3e56ddfb5c4a2a348a505d77208e8fcf6654", note: "0x8a9b" }],
   (...a: unknown[]) => console.log(...a));
 ensureFreshColumns(db);
 ensureExitShadow(db);

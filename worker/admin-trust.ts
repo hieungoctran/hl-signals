@@ -132,3 +132,22 @@ export function addTrustOnce(db: DatabaseSync, key: string, wallets: { address: 
     udb?.close();
   }
 }
+
+/** One time per key: take these wallets off the admin trust list (users.db). Open Alerts trades from them run on as they are. */
+export function removeTrustOnce(db: DatabaseSync, key: string, wallets: { address: string; note: string }[], log: (...a: unknown[]) => void, now = Date.now()) {
+  if (db.prepare("SELECT 1 FROM meta WHERE key = ?").get(key)) return;
+  let udb: DatabaseSync | null = null;
+  try {
+    udb = new DatabaseSync(USERS_DB);
+    udb.exec("PRAGMA busy_timeout = 5000");
+    udb.exec(`CREATE TABLE IF NOT EXISTS admin_trust (address TEXT PRIMARY KEY, note TEXT, by_user TEXT NOT NULL, at INTEGER NOT NULL)`);
+    let removed = 0;
+    for (const w of wallets) removed += Number(udb.prepare("DELETE FROM admin_trust WHERE address = ?").run(w.address.toLowerCase()).changes);
+    db.prepare("INSERT INTO meta(key, value) VALUES(?, ?)").run(key, String(now));
+    log(`admin trust: ${removed} removed (${wallets.map((w) => w.note).join(", ")})`);
+  } catch (e) {
+    log("admin trust remove failed, will retry:", (e as Error).message);
+  } finally {
+    udb?.close();
+  }
+}

@@ -26,7 +26,6 @@ export const BASKET_R = 3;
  * pct or more (no upper limit since Dec 13, 2026: a deeper loss is entered too). A trusted wallet not listed here uses
  * the rule's own trustDip (2%). */
 export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }> = {
-  "0x8a9b3e56ddfb5c4a2a348a505d77208e8fcf6654": { pct: 0.01 }, // index trader: rarely down past 2%
   "0xac142fee46f8dacbfef23e1e41d79f1f7233487e": { pct: 0.03 }, // NVDA: dips under 3% are noise for it
   "0xa26b1dbe4890fb19d1b94e35bc7f612ecb892f4a": { pct: 0.015 }, // ANT: most orders dip under 0.3%; at -1.5% all 6 hit +1%
   "0x11eee2e0a613af4f636e23ff295e2dac6a191d1d": { pct: 0.05 }, // NEAR shorts: early, median dip -5%; at -5% all 7 hit +1%
@@ -34,6 +33,13 @@ export const TRUST_DIP_WALLETS: Record<string, { pct: number; maxPct?: number }>
 
 /** Coins the Alerts rules never enter (Dec 14, 2026: BTC, at the owner's request). Watching Pro Trade still shows them. */
 export const BLOCKED_COINS = new Set(["BTC"]);
+/**
+ * The automatic Alerts rules (top5 and trust dip) skip a coin moving less than this a day (daily volatility at entry).
+ * Dec 18, 2026: under 2% (indices, big stocks) the +1% / 0.5R target took 10h+ on average, 58% reached it and most
+ * breakevens and manual closes came from there; a smaller target did not help (those trades never got half a day's move).
+ * Admin Pick is not limited.
+ */
+export const MIN_VOL = 0.02;
 /** Breakeven exit (Dec 14, 2026): a trade held this long that is under water is armed; once armed, it closes at its
  * entry price as soon as the price gets back there (outcome "breakeven"). Open trades included. */
 export const BREAKEVEN_AFTER_H = 8;
@@ -525,7 +531,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         // Re-entry needs a new signal: REENTRY_NEW positions on our side opened since the last close on this coin.
         const closedAt = (lastClose.get(coin, ...shownIds) as { t: number | null } | undefined)?.t;
         if (closedAt && list.filter((q) => sgn(q.szi) === side && q.opened_at && q.opened_at > closedAt).length < REENTRY_NEW) continue;
-        if (!vol) continue;
+        if (!vol || vol < MIN_VOL) continue;
         const ctx = JSON.stringify(entryContext(db, coin, now, vol, counted, bias, fresh));
         if (rule.dip) {
           // Wait price: the fresh traders' average entry on our side, k × vol worse for them.
@@ -564,7 +570,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
         if (!rule || !px || !side || BLOCKED_COINS.has(e.coin) || sgn(trustPos.get(`${e.address}|${e.coin}`) ?? 0) !== side) continue;
         if (used.get(rule.id, `{"ev":${e.id},%`) || holds.get(rule.id, e.coin) || coinTaken.get(e.coin, rule.id, ...shownIds)) continue;
         const vol = dailyVol(histStmt.all(e.coin, now - 24 * HOUR) as { ts: number; px: number }[], now);
-        if (!vol) continue;
+        if (!vol || vol < MIN_VOL) continue;
         const lv = levels(rule, side, px, vol);
         const ctx = JSON.stringify({ ev: e.id, trust: e.address, ...entryContext(db, e.coin, now, vol, [{ score: 1, trust: null }], side, 1) });
         insert.run(rule.id, e.coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, 1, 1, px, px, lv.stop, ctx);
@@ -593,7 +599,7 @@ export function updateFreshRules(db: DatabaseSync, tx: (fn: () => void) => void,
           if (!back) continue;
         }
         const vol = dailyVol(pts, now);
-        if (!vol) continue;
+        if (!vol || vol < MIN_VOL) continue;
         const lv = levels(rule, side, px, vol);
         const ctx = JSON.stringify({ trust: p.address, walletEntry: p.entry_px, walletLoss: loss, ...entryContext(db, p.coin, now, vol, [{ score: 1, trust: null }], side, 1) });
         insert.run(rule.id, p.coin, side, now, now, px, px, px, lv.stop, lv.target, lv.rr, 1, 1, px, px, lv.stop, ctx);
